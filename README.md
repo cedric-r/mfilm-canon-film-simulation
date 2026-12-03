@@ -154,6 +154,11 @@ asks, and remembers) or in *Settings → Print size*:
   cannot load.
 - Either way the roll is the same on the card, so Darkrooms reads both.
 
+**Ultra is this fork's own.** It was put to the upstream project as a third film mode and closed there as
+out of scope: M-Film is there to make shooting film easy, not to reproduce the limits of a film camera, and
+a third mode would have to be carried by the manual, the Thai docs, the site and Darkrooms from then on.
+Basic and Realistic are upstream's; this one is built and kept here.
+
 ### The film supply
 
 Ultra reads `ML/FILMSUP.TXT` from the card: one line per film and can size, naming the film as
@@ -177,7 +182,7 @@ both files for a full supply, or just the second for the same list untouched.
 - Switching to Realistic and back does not charge again for the roll in the camera: it was loaded under the
   other rule.
 - **Realistic is the way past the supply.** It lists every film and charges nothing, and it leaves the record
-  alone, so switching back finds the bag exactly as you left it. Nothing on the camera forgets the record,
+  alone, so switching back finds the supply exactly as you left it. Nothing on the camera forgets the record,
   because it does not need to.
 
 No file at all means no supply, so Ultra loads anything, exactly as Realistic does. That is also what the mode

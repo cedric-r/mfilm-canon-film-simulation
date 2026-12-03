@@ -264,10 +264,16 @@ back, and the shelf refuses the load, so no frame is shot on film that was never
 `ml-dev/filmos/tools/gensupply.py` writes the list, beside the tools that write the film and font files, and
 refuses a key the films do not have rather than writing a line the camera would ignore. What has been spent is
 the camera's, and nothing here forgets it: the film mode that ignores the supply altogether is Realistic, one
-setting away, and it leaves the record where it was for when the bag is wanted again.
+setting away, and it leaves the record where it was for when the supply is wanted again.
 
 None of it enforces anything. Another card carries its own supply, and both files can be edited: it is a record
 of what you brought, not a lock.
+
+The mode is not upstream, and it is not to be proposed again. It was put up as a third film mode and the
+maintainer closed it as out of scope for the project: M-Film is there to make shooting film easy, it does not
+try to reproduce the limits of a film camera, and a third mode would have to be carried by the manual, the Thai
+docs, the site and Darkrooms from then on. It lives on this fork's `ultra-realistic` branch, and the drops are
+built from it.
 
 ## The check
 

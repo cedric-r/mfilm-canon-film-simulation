@@ -1268,7 +1268,7 @@ int fos_supply_load(void)
     int a, b;
     /* the mode decides here rather than at the caller, which is what stops a list left in memory
      * from an earlier look being charged for a roll loaded in Realistic, where the shelf is endless.
-     * The shelf tells the bag the mode before it asks for the supply (fos_supply_mode). */
+     * The shelf tells the supply the mode before it asks for it (fos_supply_mode). */
     sup_n = 0;
     if (sup_mode != 1) return 0;
     if (!sup_slurp("ML/FILMSUP.TXT")) return 0;

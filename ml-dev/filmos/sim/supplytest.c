@@ -65,7 +65,7 @@ int main()
     setenv("FOS_CARD", card, 1);
     sim_fonts();
     sim_films();
-    fos_supply_mode(1);            /* Ultra, as the shelf tells the bag before it asks for the supply */
+    fos_supply_mode(1);            /* Ultra, as the shelf tells the supply before it asks for it */
 
     /* no list at all: the endless shelf, which is what every camera has today */
     clean_card();
