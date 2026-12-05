@@ -42,7 +42,7 @@ static int settings[FS_COUNT] = {
     [FS_HUD_STYLE] = 0, [FS_HUD_BATT] = 1, [FS_SIZE] = FOS_SIZE_M, [FS_STAMP] = 0, [FS_RECENT] = 0,
     [FS_FADE] = 1, [FS_CANON_OFF] = -1,
 };
-static struct fos_roll roll = { 1, 12, 1, 36, 14, 0, "2026-10-21 18:02", 3,
+static struct fos_roll roll = { 1, 12, 1, 36, 0, 14, 0, "2026-10-21 18:02", 3,
     { { 14, "21:47", "2" }, { 13, "21:40", "2" }, { 12, "21:33", "2.8" } } };
 
 int fos_port_ms() { return now_ms; }
