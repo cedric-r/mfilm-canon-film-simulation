@@ -331,9 +331,16 @@ static void check_plate(const char *lg, const char *p2)
             r1 = col_agree(platef, W, WF, 0, p1, m, v);
             snprintf(b, sizeof(b), "%d+%d one plate along: %.3f at %d columns, %.3f at %d",
                      p0, p1, r0, p0, r1, p1);
-            /* a repeat is 1.000 here, the camera's pair 0.87 and 0.80: an unnormalised sum read the
-             * repeat *lower* than the healthy pair and passed it (#188, review) */
+            /* a repeat is 1.000 here, and a pair one pixel apart reads 0.83: an unnormalised sum read
+             * the repeat *lower* than the healthy pair and passed it (#188, review) */
             ok("the pair does not repeat a column", fabs(r0) < 0.95 && fabs(r1) < 0.95, b);
+            /* The camera's own pair has a bound of its own, and a tighter one: 285 was chosen so
+             * that neither tile's repeat lands on the other's neighbour, which puts both readings
+             * near the floor two plates leave, 0.5.  A pair that walks back to 256 and 257 reads
+             * 0.83 there, and a wall then shows it (#188) */
+            if (p0 == 256 && p1 == 285)
+                ok("the camera's pair sits at the floor, not at a neighbour's",
+                   fabs(r0) < 0.62 && fabs(r1) < 0.62, b);
         }
     }
 }
@@ -492,20 +499,21 @@ int main(int argc, char **argv)
         ok("an unknown body leaves the build's own colours", fos_dev_test_xyz_for("Canon EOS 9D") == 0, "0");
     }
 
-    /* the camera's 257 fold, which the simulator never takes, has to be the modulo exactly */
+    /* the camera's 285 fold, which the simulator never takes, has to be the modulo exactly: the
+     * magic multiply it is made of is only right under 65,536, so it is held to the modulo there */
     {
         int bad = 0;
         for (int x = -300; x < 40000; x++)
-            if (fos_dev_test_fold257(x) != ((x % 257) + 257) % 257) bad++;
+            if (fos_dev_test_fold285(x) != ((x % 285) + 285) % 285) bad++;
         snprintf(b, sizeof(b), "%d of 40300 differ from the modulo", bad);
-        ok("the 257 fold is the modulo", bad == 0, b);
+        ok("the 285 fold is the modulo", bad == 0, b);
     }
 
-    /* the same checks with the grain drawn into a plate: the camera's own pair of 256 and 257, one
+    /* the same checks with the grain drawn into a plate: the camera's own pair of 256 and 285, one
      * plate on its own, and a smaller pair whose second plate, 127, is awkwardly sized as well --
      * so the one run of this test covers the plate, and CI does not have to set anything */
     check_plate(NULL, NULL);
-    check_plate("8", "257");
+    check_plate("8", "285");
     check_plate("8", NULL);            /* one plate alone, which the camera never builds */
     check_plate("7", "127");
     /* Below the width Darkrooms' own smallest print comes to -- half the sensor each way, which is

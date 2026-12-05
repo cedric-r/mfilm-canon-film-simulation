@@ -2612,9 +2612,12 @@ FOS_INLINE int grain_row(const int16_t *w, int x, int q3, int q2, int q1, int q0
  * so a change of either builds again -- and lets it go before the next print's arena is asked for,
  * and when the develop ends, so the two megabytes are not held against the frame. --- */
 #define NPLATE 2
-#define FOS_PLATE_LG 8       /* the first plate is 256 x 256, and 257 beside it */
+#define FOS_PLATE_LG 8       /* the first plate is 256 x 256, and 285 beside it */
 #define FOS_PLATE_SZ (1 << FOS_PLATE_LG)
-#define FOS_PLATE2 257       /* shares no factor with the 256: the pair repeats at 65,792 */
+#define FOS_PLATE2 285       /* shares no factor with the 256: the pair repeats at 72,960, and it
+                              * sits far enough from the 256 that neither tile's repeat lands on the
+                              * other's neighbour: 256 and 257 read 0.83 of themselves a tile along,
+                              * 256 and 285 read 0.52, which is the floor two plates leave (#188) */
 /* A plate holds its spread sums at 16 bits.  What the blend of the taps about a pixel comes to is a
  * draw's range wide, +-32,768, and a 16-bit cell holds that only because every set of taps is fitted
  * to sum to 256: a table fitted to anything else would leave the sum outside the cell, and a sum
@@ -2659,7 +2662,7 @@ static void plate_sizes(void)
     plate2_sz = b ? atoi(b) : 0;
     if (plate2_sz < 64) plate2_sz = 0;
 #else
-    plate_lg = FOS_PLATE_LG;                            /* 256 x 256, and 257 beside it */
+    plate_lg = FOS_PLATE_LG;                            /* 256 x 256, and 285 beside it */
     plate2_sz = FOS_PLATE2;
 #endif
 }
@@ -2674,14 +2677,15 @@ static int plate_on(void) { plate_sizes(); return plate_lg; }
 static int pwrap(int i, int w) { return (w & (w - 1)) ? ((i % w) + w) % w : (i & (w - 1)); }
 #endif
 
-/* 257 is 256 + 1, so a coordinate folds to ((x mod 256) - (x >> 8)), less one 257 when that goes
- * under: a shift, an and and a subtract, for any coordinate under 65536.  A constant modulo does
- * not become a multiply at -Os, which is what this file is built at: it becomes a call to
+/* 285 folds with a multiply: 2^23 / 285 is 29,433.7, so a shade over it, 29,434, times a coordinate
+ * and shifted down 23 is that coordinate over 285 for any of them under 65,536 (the product reaches
+ * 1.93e9, inside what an int holds), and what is left over is the fold.  A constant modulo does not
+ * become a multiply at -Os, which is what this file is built at: it becomes a call to
  * __aeabi_uidivmod, and armv5te has no divide (#188, review). */
-FOS_INLINE int fold257(int x)
+FOS_INLINE int fold285(int x)
 {
     if (x < 0) x += FOS_PLATE2;
-    int r = (x & (FOS_PLATE_SZ - 1)) - (x >> 8);   /* the low 256, less the bits above them */
+    int r = x - (x * 29434 >> 23) * FOS_PLATE2;
     return r < 0 ? r + FOS_PLATE2 : r;
 }
 
@@ -2693,7 +2697,7 @@ FOS_INLINE int plate_cell(int v)
 }
 
 /* a draw at the plate's own coordinates, the wrapped one where it would fall off the plate.  The
- * camera's two sizes fold with a mask and with fold257 above; only the simulator's knobs, which can
+ * camera's two sizes fold with a mask and with fold285 above; only the simulator's knobs, which can
  * ask for any size, pay pwrap's divisions. */
 FOS_INLINE int plate_draw(unsigned seed, int x, int y, int f, int w, int h, int wrap)
 {
@@ -2704,7 +2708,7 @@ FOS_INLINE int plate_draw(unsigned seed, int x, int y, int f, int w, int h, int 
     if (!wrap) return (int16_t) draw(seed, x, y, f);
     if (w == FOS_PLATE_SZ)
         return (int16_t) draw(seed, (unsigned) x & (FOS_PLATE_SZ - 1), (unsigned) y & (FOS_PLATE_SZ - 1), f);
-    return (int16_t) draw(seed, fold257(x), fold257(y), f);
+    return (int16_t) draw(seed, fold285(x), fold285(y), f);
 #endif
 }
 
@@ -2827,7 +2831,7 @@ static int plate_at(int f, int x, int y)
                      + (xx & (FOS_PLATE_SZ - 1))];
     if (plate[1])
     {
-        v += plate[1][((size_t) f * FOS_PLATE2 + fold257(yy)) * FOS_PLATE2 + fold257(xx)];
+        v += plate[1][((size_t) f * FOS_PLATE2 + fold285(yy)) * FOS_PLATE2 + fold285(xx)];
         v = v * 181 >> 8;               /* two plates stacked: 181/256 is 1/sqrt 2 */
     }
     return v << PLATE_SHIFT;
@@ -2914,9 +2918,9 @@ int fos_dev_test_grain_clump(const struct fos_look *f, int w, int full) { return
 /* forget the plates and the sizes they were read at, so a test can set the knobs again and have
  * the next row build another pair: what the camera never does, and what the plate's checks need
  * to cover more than one size (#188) */
-/* the fold the camera wraps the 257 with, for graintest: only the camera takes that branch, and a
+/* the fold the camera wraps the 285 with, for graintest: only the camera takes that branch, and a
  * mask of the wrong power of two in it passed every other check here (#188, review) */
-int fos_dev_test_fold257(int x) { return fold257(x); }
+int fos_dev_test_fold285(int x) { return fold285(x); }
 
 /* the scale a frame's own name takes it to, 0 where the name is not one we
  * know and the build's own WHITE_LEVEL stands, for graintest */
