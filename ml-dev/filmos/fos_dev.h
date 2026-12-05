@@ -196,6 +196,7 @@ struct fos_lab_roll
     int in_camera;              /* still loaded: rewind it before developing */
     char loaded[17];            /* "2026-10-22 17:45" */
     char last[17];              /* its last frame */
+    int push;                   /* the stops it was rated up (+) or down (-), from its log */
 };
 
 struct fos_lab_frame

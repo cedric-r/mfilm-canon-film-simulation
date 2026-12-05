@@ -494,7 +494,7 @@ void dark_draw()
 static int nqueue, qi;
 static char dcim_dir[128];              /* the roll's JPEG folder, or "" */
 static int nframes, fi, roll_ready;
-static int cur_roll, cur_film, cur_frame;
+static int cur_roll, cur_film, cur_frame, cur_push;
 static const char *cur_gone;            /* the roll's film, if it has left the shelf: its frames are not developed */
 static struct fos_dev *dev;
 static int frame_t0;
@@ -589,6 +589,7 @@ static void next_job()
             cur_roll = queue[qi];
             int ri = roll_index(cur_roll);
             cur_film = ri >= 0 ? rolls[ri].film : 0;
+            cur_push = ri >= 0 ? rolls[ri].push : 0;   /* the roll's own rating, from its log */
             cur_gone = ri >= 0 && rolls[ri].gone[0] ? rolls[ri].gone : 0;
             nframes = fos_lab_frames(cur_roll, dm->frames, FOS_MAX_FRAMES);
             {
@@ -677,6 +678,7 @@ static void next_job()
             }
             cur_frame = f->no;
             dev = fos_dev_start(f->cr2, path, cur_film, f->no, f->when, f->fstop);
+            if (dev && cur_push) fos_dev_push(dev, cur_push);   /* the roll's own rating */
             if (dev && jpeg[0]) fos_dev_jpeg(dev, jpeg);
             if (dev && dv_size > FOS_SIZE_S)
             {

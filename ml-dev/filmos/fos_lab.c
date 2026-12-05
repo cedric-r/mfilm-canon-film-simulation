@@ -340,6 +340,7 @@ static void scan_header(void *ctx, const char *k, const char *v)
         else r->gone[0] = 0;
     }
     else if (!strcmp(k, "exposures")) r->exposures = atoi(v);
+    else if (!strcmp(k, "push")) r->push = atoi(v);          /* the roll's rating, written when it was loaded */
     else if (!strcmp(k, "loaded") && (!r->loaded[0] || strncmp(v, r->loaded, 16) < 0))
         fos_copy(r->loaded, sizeof(r->loaded), v, 16);
 }

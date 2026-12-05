@@ -504,6 +504,7 @@ static void load_roll(int film, int exposures)
     roll_loaded = 1;
     update_log_path();
     write_header("");
+    film_push = 2;                      /* a new roll starts at box speed: the push belongs to the roll */
 
     char when[32];
     format_now(when, sizeof(when));
@@ -512,7 +513,6 @@ static void load_roll(int film, int exposures)
     recent_valid = 1;
 
     hud_dirty = 1;
-    film_push = 2;                      /* a new roll starts at box speed: the push belongs to the roll */
     dbg("roll %03d loaded: %s, %d exp", roll_number, fos_films[COERCE(roll_film, 0, fos_nfilms - 1)].key, roll_exposures);
 }
 
