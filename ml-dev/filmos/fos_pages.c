@@ -366,6 +366,7 @@ struct item
 static const char *const apkey_choices[] = { "Dial in Av", "Up / Down", "Menu only" };
 static const char *const start_choices[] = { "Off", "When no film", "Always" };
 static const char *const mode_choices[] = { "Basic", "Realistic", "Ultra" };
+static const char *const push_choices[] = { "-2", "-1", "0", "+1", "+2" };
 static const char *const flip_choices[] = { "Auto", "Normal", "Upside down", "Mirrored" };
 static const char *const size_choices[] = { "Small", "Medium", "Large" };
 
@@ -376,6 +377,7 @@ static const struct item settings_items[] =
     { "Print size", IT_CHOICE, FS_SIZE, size_choices, FOS_SIZES, "How big the darkroom develops. Bigger prints zoom in further and take longer." },
     { "Date stamp", IT_TOGGLE, FS_STAMP, 0, 0, "The day it was shot in the corner of each print, like a compact's data back." },
     { "Film mode", IT_CHOICE, FS_MODE, mode_choices, 3, "Basic: develop a finished roll. Realistic: rewind first. Ultra: and only the film on the card." },
+    { "Push/pull", IT_CHOICE, FS_PUSH, push_choices, 5, "Rate the film higher for a push, lower for a pull: the darkroom holds the contrast and lifts the grain." },
     { "Manual lens", IT_PAGE, PAGE_LENS, 0, 0, "The aperture of an adapted lens, which the camera can't read." },
     { "Advanced", IT_PAGE, PAGE_ADVANCED, 0, 0, "LEDs, wind lever, start up, screen colour, the debug log." },
     { "Canon menu", IT_ACTION, FA_CANON_MENU, 0, 0, "Leave and open the camera's own menu (format card, RAW...)." },

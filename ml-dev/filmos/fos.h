@@ -106,6 +106,7 @@ enum
     FS_HUD, FS_LEDS, FS_FOCUS, FS_WIND,
     FS_APKEYS, FS_LENS_WIDE, FS_FSTOP,
     FS_STARTUP, FS_PLAYLOCK, FS_BOOTANIM, FS_DEBUG,
+    FS_PUSH,            /* the roll's push or pull in stops: 0 is -2, 2 is none, 4 is +2 (ultra/push-plan.md) */
     FS_MODE,            /* film mode: 0 Basic (a finished roll goes straight to the darkroom), 1 Realistic (rewind it
                            first), 2 Ultra-realistic (rewind it first, and only the film the card says is in the supply) */
     FS_FILM, FS_EXP,
@@ -158,6 +159,7 @@ struct fos_roll
     int number;
     int film;
     int exposures;
+    int push;               /* the stops this roll was rated up (+) or down (-): its own, from the card */
     int shot;
     int need_wind;
     char loaded_at[20];         /* "2026-08-08 09:10" */
