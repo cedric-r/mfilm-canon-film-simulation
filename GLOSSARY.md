@@ -80,6 +80,15 @@ The film a card carries in Ultra: `ML/FILMSUP.TXT` names a film, a can size and 
 `ML/FILMSUP.USE`, written by the camera, says how many have been spent. One rolling of it is one **can**.
 _Avoid_: bag, inventory, stock list
 
+**Push and pull**:
+Rating a roll above (push) or below (pull) its box speed, and developing it to match. On the camera the rating is
+the camera's speed, and the roll's log carries it as `push = <stops>`.
+_Avoid_: boosting, under-developing
+
+**Exposure index** (EI):
+The speed a roll is rated at. It is the box speed when no push or pull is set.
+_Avoid_: ISO setting, which is the camera's speed and not the film's rating
+
 **Loading a roll**:
 Choosing a film stock and starting a roll. Where the camera allows it, the camera takes on the film stock's ISO, white balance and picture style. Where it doesn't, the look comes only when the roll is developed, and each frame keeps the white balance the camera was on.
 _Avoid_: applying a film, selecting a preset

@@ -275,6 +275,35 @@ try to reproduce the limits of a film camera, and a third mode would have to be 
 docs, the site and Darkrooms from then on. It lives on this fork's `ultra-realistic` branch, and the drops are
 built from it.
 
+## The push and the pull
+
+A roll can be rated above or below its box speed, and the darkroom develops it as the rating says.
+
+On the camera the rating is the camera's speed: `Settings > Push/pull` doubles or halves the stock's
+ISO a stop at a time, so the meter gives one stop less light per stop of push. That is the whole
+shooting act and no exposure compensation is involved. The rating is written into the roll's log on
+the card at load, as `push = <stops>`, and the setting returns to box speed so it cannot leak onto
+the next roll.
+
+The develop reads that line with the roll (`fos_lab.c`, `fos_dark.c`) and adds what a longer
+development adds, in `fos_dev_push`: a toe that steepens the low end of the print, about 2.4 levels
+at the bottom for a stop (0.04 red, 0.03 green, 0.02 blue, before the print's own scale), and a
+grain whose amplitude rises, one stop doubling it and two tripling it, from Kodak's ECN-2 additive
+granularity figures. The mid tones move under a level and the highlights not at all. With no push
+the tables are the identity and a develop is byte-identical to a build without any of it.
+
+Two costs come with the rating and neither has a fix here yet. A stop of push halves the light the
+sensor saturates at, so a pushed frame loses a stop of highlight headroom that no stage returns. And
+the gain is analogue, so a pushed frame's shadows are cleaner than a pushed negative's would be:
+the per ISO noise profile that would let the darkroom take the sensor's own noise back to the box
+speed's level is designed, as `ML/DATA/FOSNOISE.BIN`, and not built.
+
+The makers' charts are the shape's source and a print pair would settle the strength. Ilford's
+datasheets give push times to EI 3200 with the note that they should give negatives of normal
+contrast, and Kodak's motion picture guidance gives the granularity increase. No public source
+gives the strength per stock, so the grain factor is labelled a transfer from ECN-2 conditions and
+untested for C-41 and for black and white.
+
 ## The check
 
 ```sh

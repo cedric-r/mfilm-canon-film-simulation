@@ -153,6 +153,9 @@ asks, and remembers) or in *Settings → Print size*:
   left, a film whose cans are gone leaves the shelf, and an empty supply says so rather than showing cans you
   cannot load.
 - Either way the roll is the same on the card, so Darkrooms reads both.
+- **Push and pull:** `Settings > Push/pull` rates the film above or below its box speed, a stop at a time. The camera
+  shoots at the rated speed and the darkroom develops the roll as it was rated: the shadows close a little, the
+  grain rises, and each stop of push costs a stop of highlight headroom.
 
 **Ultra is this fork's own.** It was put to the upstream project as a third film mode and closed there as
 out of scope: M-Film is there to make shooting film easy, not to reproduce the limits of a film camera, and
