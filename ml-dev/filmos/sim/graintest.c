@@ -278,6 +278,19 @@ static void check_plate(const char *lg, const char *p2)
     }
 
     {
+        /* The widest sum a plate holds is at a clump of a draw a pixel, where the blend is one draw and
+         * reaches the whole of a draw's range: the one place storing it could leave its 16-bit cell.
+         * The plate is asked for at that clump here, so the scale the sums are stored by is measured
+         * rather than trusted: a wrapped cell is a spray of wrong grain on the print, which none of
+         * the checks above would see (#188, review). */
+        int max;
+        fos_dev_test_grain(platef, W, WF, 0, W, STOCK_GRAIN, 0, 120);
+        max = fos_dev_test_plate_max();
+        snprintf(b, sizeof(b), "the widest stored sum is %d of the 32,767 a cell holds", max);
+        ok("the plate's sums fit the cell they are held in", max <= 32767, b);
+    }
+
+    {
         double m, v, e, in, r0, r1;
         int ne, ni;
 
