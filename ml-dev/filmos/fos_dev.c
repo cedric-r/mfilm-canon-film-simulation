@@ -2315,7 +2315,7 @@ static void stage_glow(struct fos_dev *d)
             int32_t *r = g + y * GW;
             for (int x = 0; x < GW; x++)
                 tmp[x] = (r[x > 0 ? x - 1 : 0] + 2 * r[x] + r[x < GW - 1 ? x + 1 : GW - 1]) >> 2;
-            memcpy(r, tmp, sizeof(int32_t) * GW);
+            memcpy(r, tmp, sizeof(int16_t) * GW);
         }
         for (int x = 0; x < GW; x++)
         {
@@ -2615,7 +2615,7 @@ FOS_INLINE int grain_row(const int16_t *w, int x, int q3, int q2, int q1, int q0
 #define FOS_PLATE_LG 8       /* the first plate is 256 x 256, and 257 beside it */
 #define FOS_PLATE_SZ (1 << FOS_PLATE_LG)
 #define FOS_PLATE2 257       /* shares no factor with the 256: the pair repeats at 65,792 */
-static int32_t *plate[NPLATE];
+static int16_t *plate[NPLATE];      /* the plates, stored at 16 bits so the pair fits the 1,784 KB */
 static int plate_w[NPLATE], plate_h[NPLATE];
 static unsigned plate_seed;
 static int plate_nf, plate_q3, plate_q2, plate_q1, plate_q0;
@@ -2727,7 +2727,7 @@ static int plate_px(unsigned seed, int i, int j, int f, int w, int h, int wrap, 
 static int plate_make(int which, unsigned seed, int nf, int w, int h, int q3, int q2, int q1, int q0)
 {
     fos_port_free(plate[which]);
-    plate[which] = (int32_t *) fos_port_alloc(nf * w * h * (int) sizeof(int32_t));
+    plate[which] = (int16_t *) fos_port_alloc(nf * w * h * (int) sizeof(int16_t));
     if (!plate[which]) return 0;
     int two = plate_lg && plate2_sz;
     for (int f = 0; f < nf; f++)
@@ -2750,7 +2750,7 @@ static int plate_make(int which, unsigned seed, int nf, int w, int h, int q3, in
 #ifdef FOS_DEV_TEST
     if (getenv("FOS_PLATE_DEBUG"))
         fprintf(stderr, "plate: %d x %d x %d fields built, %.1f MB\n", w, h, nf,
-                (double) (size_t) nf * w * h * sizeof(int32_t) / 1048576.0);
+                (double) (size_t) nf * w * h * sizeof(int16_t) / 1048576.0);
 #endif
     return 1;
 }
