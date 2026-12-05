@@ -146,6 +146,8 @@ int main(int argc, char **argv)
     if (getenv("FOS_MIX")) { fos_dev_cache(""); fos_dev_table(film); }
     int t0 = fos_port_ms(), steps = 0, p = 0;
     struct fos_dev *d = fos_dev_start(argv[a], argv[a + 1], film, 1, "2026-10-22 17:45", "2.8");
+    /* FOS_PUSH: the stops this roll was pushed (+) or pulled (-), for the emulation */
+    if (getenv("FOS_PUSH")) fos_dev_push(d, atoi(getenv("FOS_PUSH")));
     /* FOS_JPEG: the full-colour frame as a JPEG too, as the camera writes it to DCIM */
     if (getenv("FOS_JPEG")) fos_dev_jpeg(d, getenv("FOS_JPEG"));
     /* FOS_SIZE=1|2: the bigger print (M, L) as the JPEG, FOS_ZOOM: its zoom file; FOS_STAMP=1: the date on it */

@@ -343,6 +343,9 @@ struct fos_dev
     char jpeg[160];                     /* the full-colour frame as a JPEG too, or "" */
     int film, frame;
     const struct fos_look *look;
+    int push;                           /* the stops this roll was pushed (+), pulled (-) or neither */
+    float push_grain;                   /* the grain the push leaves: 1 with no push */
+    uint8_t push_lut[3][256];           /* the push's tone for a print pixel, a table each colour */
     int stage, row;                     /* row: progress through a per-row stage */
     const char *err;
     char errbuf[48];
@@ -2511,6 +2514,50 @@ static float grain_blur(int q3, int q2, int q1, int q0)
     return 65536.0f / (float) (q3 * q3 + 2 * (q2 * q2 + q1 * q1 + q0 * q0));
 }
 
+/* ---- what a push or a pull does to the print
+ *
+ * A push darkens the low half of the print, which is the toe steepening a longer development gives,
+ * and lifts the grain, which is the clumping. A pull does the opposite and gently. The colour takes
+ * the tone a little more in red than in green and blue, as Kodak's motion picture guidance has it for
+ * a colour negative. The grain's strength per stop is a starting point until a print pair says what
+ * it is: ultra/push-plan.md records where each number came from and which are not measured. */
+#define PUSH_TOE_R 0.10f           /* what a stop moves the bottom of the print by, before the 60 */
+#define PUSH_TOE_G 0.08f
+#define PUSH_TOE_B 0.05f
+#define PUSH_GRAIN 0.25f
+
+/* the push this frame carries: the tables are its tone, and the grain its strength */
+void fos_dev_push(struct fos_dev *d, int stops)
+{
+    d->push = stops;
+    d->push_grain = 1.0f + (stops > 0 ? PUSH_GRAIN : PUSH_GRAIN * 0.5f) * (float) stops;
+    const float toe[3] = { PUSH_TOE_R, PUSH_TOE_G, PUSH_TOE_B };
+    const int mono = d->look ? d->look->mono : 0;
+    for (int ch = 0; ch < 3; ch++)
+        for (int v = 0; v < 256; v++)
+        {
+            /* a print pixel through the push: the toe steepens and the mid tones and the highlights
+             * are left where they were. The number is the levels the bottom of the print moves by, a
+             * stop, and it falls away squared towards the top, so nothing happens at 255 at all. */
+            float f = 1.0f - (float) v / 255.0f;
+            float moved = (mono ? PUSH_TOE_G : toe[ch]) * (float) stops * 60.0f * f * f;
+            float o = (float) v - moved;
+            d->push_lut[ch][v] = (uint8_t) (o < 0.0f ? 0.0f : o > 255.0f ? 255.0f : o + 0.5f);
+        }
+}
+
+/* a print row's push tone, three tables and nothing in the loop */
+static void push_apply(const struct fos_dev *d, uint8_t *o, int n)
+{
+    if (!d->push) return;
+    for (int i = 0; i < n; i++, o += 3)
+    {
+        o[0] = d->push_lut[0][o[0]];
+        o[1] = d->push_lut[1][o[1]];
+        o[2] = d->push_lut[2][o[2]];
+    }
+}
+
 /* the strength the grain is drawn at: the stock's own, the camera's scaling, the spread's payback for
  * the variance it takes out (grain_blur), and what this print's size can resolve of it */
 FOS_INLINE int grain_strength(float grain, int w, int w_half, int q3, int q2, int q1, int q0)
@@ -2914,11 +2961,12 @@ static __attribute__((noinline)) void stage_finish(struct fos_dev *d, int y)
     finish_pos(d->lin + 3 * (y * W + px0), d->pos, pw, 4096 - d->vig_y[y], d->vig_x,
                d->glow ? grow : 0, d->gx + px0, d->fx + px0, hal, (int) (L->hal_thr * 4096));
     finish_lut(d->pos, o + 3 * px0, pw);
+    push_apply(d, o + 3 * px0, pw);
     int c = grain_clump(L, pw, grain_ref(d)), q3, q2, q1, q0;
     grain_taps(c, &q3, &q2, &q1, &q0);
     /* the clump is the print's own width's, as the enlargement's is: the screen print is only
      * FOS_PRINT_W wide on a landscape frame, and a portrait or cropped one is narrower still */
-    int grain = grain_strength(L->grain, pw, grain_half_w(d->crop_w, d->crop_h, d->rows_axis_x), q3, q2, q1, q0);
+    int grain = grain_strength(L->grain * d->push_grain, pw, grain_half_w(d->crop_w, d->crop_h, d->rows_axis_x), q3, q2, q1, q0);
     if (grain) finish_grain(o + 3 * px0, pw, d->seed, grain, L->mono, px0, y, q3, q2, q1, q0);
 }
 
@@ -3126,7 +3174,7 @@ static __attribute__((noinline)) void big_finish(struct fos_dev *d, int y, uint8
     finish_lut(d->bcam, rgb, bw);
     int c = grain_clump(L, bw, grain_ref(d)), q3, q2, q1, q0;
     grain_taps(c, &q3, &q2, &q1, &q0);
-    int grain = grain_strength(L->grain, bw, grain_half_w(d->crop_w, d->crop_h, d->rows_axis_x), q3, q2, q1, q0);
+    int grain = grain_strength(L->grain * d->push_grain, bw, grain_half_w(d->crop_w, d->crop_h, d->rows_axis_x), q3, q2, q1, q0);
     if (grain) finish_grain(rgb, bw, d->seed, grain, L->mono, 0, y, q3, q2, q1, q0);
     stamp_row(d->smask[1], d->sm_w[1], d->sm_h[1], rgb, bw, d->bh, y);
 }

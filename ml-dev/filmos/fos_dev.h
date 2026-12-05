@@ -41,6 +41,9 @@ const struct fos_look *fos_look_of(const char *key);
 /* the film's colour for one scene-linear sRGB value (0.18 = mid grey):
  * the print, display sRGB 0..1. Same model as film_color() in the lab. */
 void fos_film_color(const struct fos_look *f, const float lin[3], float out[3]);
+struct fos_dev;                    /* the develop's memory, defined in fos_dev.c */
+/* what this roll's push or pull does to its prints: stops, + for a push (ultra/push-plan.md) */
+void fos_dev_push(struct fos_dev *d, int stops);
 #ifdef FOS_DEV_TEST
 /* the grain the look draws on a print w pixels wide, and how far it spreads, for graintest
  * (a bigger print's clumps wider, as on paper: the width over the frame's short side) */
