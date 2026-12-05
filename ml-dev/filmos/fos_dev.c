@@ -2555,7 +2555,7 @@ FOS_INLINE int grain_row(const int16_t *w, int x, int q3, int q2, int q1, int q0
  *
  * A plate is periodic and so carries a period.  Two of them stacked are periodic only at the
  * least common multiple of their sizes, so two plates a few hundred pixels across whose sizes
- * share no factor give an effective period longer than any print, for a couple of megabytes.
+ * share no factor give an effective period longer than any print, for a megabyte.
  * FOS_PLATE and FOS_PLATE2 are the simulator's knobs; the camera's two sizes are the constants
  * below.  It builds the pair again for each print of a frame -- the seed and the taps are the key,
  * so a change of either builds again -- and lets it go before the next print's arena is asked for,
@@ -2564,7 +2564,17 @@ FOS_INLINE int grain_row(const int16_t *w, int x, int q3, int q2, int q1, int q0
 #define FOS_PLATE_LG 8       /* the first plate is 256 x 256, and 257 beside it */
 #define FOS_PLATE_SZ (1 << FOS_PLATE_LG)
 #define FOS_PLATE2 257       /* shares no factor with the 256: the pair repeats at 65,792 */
-static int16_t *plate[NPLATE];      /* the plates, stored at 16 bits so the pair fits the 1,784 KB */
+/* A plate holds its spread sums at 16 bits.  What the blend of the taps about a pixel comes to is a
+ * draw's range wide, +-32,768, and a 16-bit cell holds that only because every set of taps is fitted
+ * to sum to 256: a table fitted to anything else would leave the sum outside the cell, and a sum
+ * that wrapped is a corruption of the grain, not a weakening of it.  So the cell keeps the sum
+ * shifted down by PLATE_SHIFT and the read shifts it back up, which leaves the sums half the cell at
+ * any fit of the taps, and costs the sum's low bit, about three thousandths of a print level.  The
+ * pair's 1/sqrt 2 is taken where the two plates are added, in 32 bits: one rounding instead of one
+ * for each plate, and a plate that could not be built beside its pair reads at its own strength
+ * rather than at 0.707 of it. */
+#define PLATE_SHIFT 1
+static int16_t *plate[NPLATE];      /* the plates, at 16 bits so the pair fits the 1,784 KB */
 static int plate_w[NPLATE], plate_h[NPLATE];
 static unsigned plate_seed;
 static int plate_nf, plate_q3, plate_q2, plate_q1, plate_q0;
@@ -2624,6 +2634,13 @@ FOS_INLINE int fold257(int x)
     return r < 0 ? r + FOS_PLATE2 : r;
 }
 
+/* a sum into its cell, at the scale above, rounded so the plate's zero does not walk with the
+ * truncation: the cell holds the sum, and plate_at puts it back.  A scale of none is the bare sum */
+FOS_INLINE int plate_cell(int v)
+{
+    return PLATE_SHIFT ? (v + (1 << (PLATE_SHIFT - 1))) >> PLATE_SHIFT : v;
+}
+
 /* a draw at the plate's own coordinates, the wrapped one where it would fall off the plate.  The
  * camera's two sizes fold with a mask and with fold257 above; only the simulator's knobs, which can
  * ask for any size, pay pwrap's divisions. */
@@ -2656,8 +2673,9 @@ static int plate_row_at(unsigned seed, int x, int y, int f, int w, int h, int wr
 }
 
 /* one plate pixel's value at the index the sample reads: the same sum finish_grain makes for a
- * print pixel, with the plate's draws instead of the print's */
-static int plate_px(unsigned seed, int i, int j, int f, int w, int h, int wrap, int two,
+ * print pixel, with the plate's draws instead of the print's.  The blend alone: the pair's 1/sqrt 2
+ * belongs where the two are added, at the read */
+static int plate_px(unsigned seed, int i, int j, int f, int w, int h, int wrap,
                     int q3, int q2, int q1, int q0)
 {
     int x = i - 3, y = j - 3;
@@ -2668,9 +2686,7 @@ static int plate_px(unsigned seed, int i, int j, int f, int w, int h, int wrap, 
                      + plate_row_at(seed, x, y + 2, f, w, h, wrap, q3, q2, q1, q0));
     if (q0) v += q0 * (plate_row_at(seed, x, y - 3, f, w, h, wrap, q3, q2, q1, q0)
                      + plate_row_at(seed, x, y + 3, f, w, h, wrap, q3, q2, q1, q0));
-    v >>= 8;
-    if (two) v = v * 181 >> 8;          /* two plates stacked: 181/256 is 1/sqrt 2 */
-    return v;
+    return v >> 8;
 }
 
 static int plate_make(int which, unsigned seed, int nf, int w, int h, int q3, int q2, int q1, int q0)
@@ -2678,7 +2694,6 @@ static int plate_make(int which, unsigned seed, int nf, int w, int h, int q3, in
     fos_port_free(plate[which]);
     plate[which] = (int16_t *) fos_port_alloc(nf * w * h * (int) sizeof(int16_t));
     if (!plate[which]) return 0;
-    int two = plate_lg && plate2_sz;
     for (int f = 0; f < nf; f++)
     {
         /* the middle of the plate holds the sample from its index 6 on, where no draw the blend
@@ -2686,14 +2701,14 @@ static int plate_make(int which, unsigned seed, int nf, int w, int h, int q3, in
         for (int j = 6; j < h; j++)
             for (int i = 6; i < w; i++)
                 plate[which][((size_t) f * h + j) * w + i] =
-                    plate_px(seed, i, j, f, w, h, 0, two, q3, q2, q1, q0);
+                    (int16_t) plate_cell(plate_px(seed, i, j, f, w, h, 0, q3, q2, q1, q0));
         /* the six rows and the six columns at its near edge do: the wrapped draws go there, so the
          * sample that runs off the plate meets the draws its other edge holds (#188, review) */
         for (int j = 0; j < h; j++)
             for (int i = 0; i < w; i++)
                 if (i < 6 || j < 6)
                     plate[which][((size_t) f * h + j) * w + i] =
-                        plate_px(seed, i, j, f, w, h, 1, two, q3, q2, q1, q0);
+                        (int16_t) plate_cell(plate_px(seed, i, j, f, w, h, 1, q3, q2, q1, q0));
     }
     plate_w[which] = w; plate_h[which] = h;
 #ifdef FOS_DEV_TEST
@@ -2745,9 +2760,12 @@ static int plate_at(int f, int x, int y)
     int v = plate[0][((size_t) f * plate_h[0] + pwrap(y + plate_oy, plate_h[0])) * plate_w[0]
                      + pwrap(x + plate_ox, plate_w[0])];
     if (plate[1])
+    {
         v += plate[1][((size_t) f * plate_h[1] + pwrap(y + plate_oy, plate_h[1])) * plate_w[1]
                        + pwrap(x + plate_ox, plate_w[1])];
-    return v;
+        v = v * 181 >> 8;               /* two plates stacked: 181/256 is 1/sqrt 2 */
+    }
+    return v << PLATE_SHIFT;
 #else
     /* the camera's sizes are the constants above, so its wrap is a mask and the fold above, neither
      * of which divides: this is the hot loop, and a modulo here would be one a field a pixel */
@@ -2757,8 +2775,11 @@ static int plate_at(int f, int x, int y)
     int v = plate[0][((size_t) f * FOS_PLATE_SZ + (yy & (FOS_PLATE_SZ - 1))) * FOS_PLATE_SZ
                      + (xx & (FOS_PLATE_SZ - 1))];
     if (plate[1])
+    {
         v += plate[1][((size_t) f * FOS_PLATE2 + fold257(yy)) * FOS_PLATE2 + fold257(xx)];
-    return v;
+        v = v * 181 >> 8;               /* two plates stacked: 181/256 is 1/sqrt 2 */
+    }
+    return v << PLATE_SHIFT;
 #endif
 }
 
@@ -2854,6 +2875,22 @@ void fos_dev_test_plate_reset(void)
 {
     plate_drop();
     plate_lg = -1; plate2_sz = -1;           /* and the sizes, which the camera never changes */
+}
+
+/* the largest value the plates of the last build hold, in the cell's own units: for graintest, which
+ * has to see that the sum the shift stores fitted the 16 bits the cell has, and did not wrap there
+ * (#188) */
+int fos_dev_test_plate_max(void)
+{
+    long m = 0;
+    for (int i = 0; i < NPLATE; i++)
+        if (plate[i])
+            for (size_t k = 0; k < (size_t) plate_nf * plate_w[i] * plate_h[i]; k++)
+            {
+                long v = plate[i][k] < 0 ? -(long) plate[i][k] : plate[i][k];
+                if (v > m) m = v;
+            }
+    return (int) m;
 }
 
 /* the width Darkrooms' own smallest print comes to on a frame of this crop and orientation, which is
