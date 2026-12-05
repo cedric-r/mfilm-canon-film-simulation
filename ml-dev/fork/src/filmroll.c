@@ -321,6 +321,16 @@ static int iso_to_raw(int iso)
     return raw;
 }
 
+/* the speed the roll is rated at: a push doubles it a stop, a pull halves it, and it never
+ * reaches zero, since the camera cannot be told a speed it has no raw figure for */
+static int iso_rated(int base)
+{
+    int stops = film_push - 2;
+    if (stops > 0) return base << stops;
+    if (stops < 0) return (base >> -stops) < 1 ? 1 : base >> -stops;
+    return base;
+}
+
 static void apply_film(int index)
 {
     const struct fos_film *f = &fos_films[COERCE(index, 0, fos_nfilms - 1)];
@@ -353,7 +363,7 @@ static void apply_film(int index)
     lens_set_kelvin(f->kelvin);
     lens_set_wbs_gm(f->wbs_gm);
     lens_set_wbs_ba(f->wbs_ba);
-    lens_set_rawiso(iso_to_raw(f->iso));
+    lens_set_rawiso(iso_to_raw(iso_rated(f->iso)));   /* one act: the rating moves the speed */
 }
 
 /* Exposure simulation (Viewfinder > Exposure simulation, #66). On, LiveView
@@ -503,8 +513,7 @@ static void load_roll(int film, int exposures)
     last_file_number = get_shooting_card()->file_number;
     roll_loaded = 1;
     update_log_path();
-    write_header("");
-    film_push = 2;                      /* a new roll starts at box speed: the push belongs to the roll */
+    write_header("");                   /* the rating in force goes into the log with the roll */
 
     char when[32];
     format_now(when, sizeof(when));
@@ -841,6 +850,7 @@ static void ui_task(int open)
     if (ui_after & AFTER_APPLY)
     {
         apply_film(roll_film);
+        film_push = 2;                  /* the roll has its rating; the next one starts at box speed */
         expsim_due = 1;
         beep();
         film_capture_check();
@@ -1386,6 +1396,7 @@ void fos_port_set(int s, int value)
 {
     int *v = setting_var(s);
     if (v) *v = value;
+    if (s == FS_PUSH && roll_loaded) apply_film(roll_film);   /* the rating is the speed */
     hud_dirty = 1;
     if (s == FS_SCR_FLIP) flip_step(1);
     if (s == FS_EXPSIM) expsim_due = 1;
