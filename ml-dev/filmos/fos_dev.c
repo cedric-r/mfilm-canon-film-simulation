@@ -2768,7 +2768,7 @@ static void plate_build(unsigned seed, int nf, int q3, int q2, int q1, int q0)
     int pw = 1 << plate_lg, ph = pw;
 #endif
     if (!plate_make(0, seed, nf, pw, ph, q3, q2, q1, q0)) return;
-    if (plate2_sz && !plate_make(1, seed ^ 0x9e3779b9u, nf, plate2_sz, plate2_sz, q3, q2, q1, q0))
+    if (plate2_sz && !plate_make(1, (seed ^ 0x9e3779b9u) ^ 0x9E3779B9u, nf, plate2_sz, plate2_sz, q3, q2, q1, q0))
     { fos_port_free(plate[0]); plate[0] = NULL; return; }
     /* the key last, once the pair is there: a build that failed leaves it unset, and no later row
      * of this frame asks for it again (finish_grain holds it to plate_tried) */
@@ -2838,6 +2838,10 @@ static __attribute__((noinline)) void finish_grain(uint8_t *o, int n, unsigned s
                  || plate_q3 != q3 || plate_q2 != q2 || plate_q1 != q1 || plate_q0 != q0)
             plate_build(seed, nf, q3, q2, q1, q0);  /* the film's, or a wider clump's: build again */
         if (!plate[0]) pl = 0;                          /* no room this frame: draw the grain */
+        { static int said; if (!said) { char b[64];
+            snprintf(b, sizeof(b), "darkroom: plate %d x %d, second %s",
+                     plate_w[0], plate_h[0], plate[1] ? "built" : "NOT built");
+            fos_port_log(b); said = 1; } }
     }
     int16_t win[7][4][8];               /* the draws about the pixel, a column a slot */
     if (!pl)
