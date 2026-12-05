@@ -2976,7 +2976,7 @@ static __attribute__((noinline)) void stage_finish(struct fos_dev *d, int y)
     grain_taps(c, &q3, &q2, &q1, &q0);
     /* the clump is the print's own width's, as the enlargement's is: the screen print is only
      * FOS_PRINT_W wide on a landscape frame, and a portrait or cropped one is narrower still */
-    int grain = grain_strength(L->grain * d->push_grain, pw, grain_half_w(d->crop_w, d->crop_h, d->rows_axis_x), q3, q2, q1, q0);
+    int grain = grain_strength(L->grain * (d->push_grain > 0.0f ? d->push_grain : 1.0f), pw, grain_half_w(d->crop_w, d->crop_h, d->rows_axis_x), q3, q2, q1, q0);
     if (grain) finish_grain(o + 3 * px0, pw, d->seed, grain, L->mono, px0, y, q3, q2, q1, q0);
 }
 
@@ -3184,7 +3184,7 @@ static __attribute__((noinline)) void big_finish(struct fos_dev *d, int y, uint8
     finish_lut(d->bcam, rgb, bw);
     int c = grain_clump(L, bw, grain_ref(d)), q3, q2, q1, q0;
     grain_taps(c, &q3, &q2, &q1, &q0);
-    int grain = grain_strength(L->grain * d->push_grain, bw, grain_half_w(d->crop_w, d->crop_h, d->rows_axis_x), q3, q2, q1, q0);
+    int grain = grain_strength(L->grain * (d->push_grain > 0.0f ? d->push_grain : 1.0f), bw, grain_half_w(d->crop_w, d->crop_h, d->rows_axis_x), q3, q2, q1, q0);
     if (grain) finish_grain(rgb, bw, d->seed, grain, L->mono, 0, y, q3, q2, q1, q0);
     stamp_row(d->smask[1], d->sm_w[1], d->sm_h[1], rgb, bw, d->bh, y);
 }
