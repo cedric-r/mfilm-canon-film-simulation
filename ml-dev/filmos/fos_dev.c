@@ -2315,7 +2315,7 @@ static void stage_glow(struct fos_dev *d)
             int32_t *r = g + y * GW;
             for (int x = 0; x < GW; x++)
                 tmp[x] = (r[x > 0 ? x - 1 : 0] + 2 * r[x] + r[x < GW - 1 ? x + 1 : GW - 1]) >> 2;
-            memcpy(r, tmp, sizeof(int16_t) * GW);
+            memcpy(r, tmp, sizeof(tmp[0]) * GW);    /* a cell of the grid, not a plate's: sizeof the type, whatever it is */
         }
         for (int x = 0; x < GW; x++)
         {
