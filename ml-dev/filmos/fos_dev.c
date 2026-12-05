@@ -2521,10 +2521,14 @@ static float grain_blur(int q3, int q2, int q1, int q0)
  * the tone a little more in red than in green and blue, as Kodak's motion picture guidance has it for
  * a colour negative. The grain's strength per stop is a starting point until a print pair says what
  * it is: ultra/push-plan.md records where each number came from and which are not measured. */
-#define PUSH_TOE_R 0.10f           /* what a stop moves the bottom of the print by, before the 60 */
-#define PUSH_TOE_G 0.08f
-#define PUSH_TOE_B 0.05f
-#define PUSH_GRAIN 0.25f
+#define PUSH_TOE_R 0.04f           /* what a stop moves the bottom of the print by, before the 60 */
+#define PUSH_TOE_G 0.03f
+#define PUSH_TOE_B 0.02f
+/* the grain the pushes leave, from Kodak's motion picture guidance on ECN-2: push processing and
+ * underexposure give additive granularity increases of up to about 10 to 12 units on stocks that sit
+ * near 4 to 5, so one stop doubles the granularity and two stops triple it. ECN-2 conditions; the
+ * transfer to C-41 and to black and white is untested. ultra/push-plan.md has the working. */
+#define PUSH_GRAIN 1.00f
 
 /* the push this frame carries: the tables are its tone, and the grain its strength */
 void fos_dev_push(struct fos_dev *d, int stops)
