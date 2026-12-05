@@ -2751,7 +2751,9 @@ static int plate_at(int f, int x, int y)
 #else
     /* the camera's sizes are the constants above, so its wrap is a mask and the fold above, neither
      * of which divides: this is the hot loop, and a modulo here would be one a field a pixel */
-    int xx = x + plate_ox, yy = y + plate_oy;
+    /* a row starts at its own column of the tile, so the tile's edge cannot line up every 256 rows:
+     * the offset is a cheap hash of y, and it moves the texture sideways row by row instead */
+    int xx = x + plate_ox + (int) (((unsigned) y * 2654435761u >> 24) & 0xFF), yy = y + plate_oy;
     int v = plate[0][((size_t) f * FOS_PLATE_SZ + (yy & (FOS_PLATE_SZ - 1))) * FOS_PLATE_SZ
                      + (xx & (FOS_PLATE_SZ - 1))];
     if (plate[1])
