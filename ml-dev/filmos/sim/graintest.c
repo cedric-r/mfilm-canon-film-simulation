@@ -499,7 +499,9 @@ int main(int argc, char **argv)
     /* the same checks with the grain drawn into a plate: the camera's own pair of 256 and 285, one
      * plate on its own, and a smaller pair whose second plate, 127, is awkwardly sized as well --
      * so the one run of this test covers the plate, and CI does not have to set anything */
-    check_plate(720, 256);             /* the screen print's width, the clump the suite is read at */
+    check_plate(720, 256);             /* the screen print at the clump the suite is read at */
+    check_plate(720, 102);             /* and at its own clump, four tenths of a pixel, where a copy
+                                        * coming back would be sharpest */
     check_plate(2736, 256);            /* the large print's, which asks a wider plate */
     check_plate(2736, 1024);           /* and the large print's own clump, four pixels */
     /* Below the width Darkrooms' own smallest print comes to -- half the sensor each way, which is
