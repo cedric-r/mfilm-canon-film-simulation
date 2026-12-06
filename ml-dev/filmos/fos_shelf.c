@@ -175,9 +175,12 @@ static void shelf_pick_exp(int film)
 }
 
 /* the films of shelf g, and the place of film on it (0 if not there) */
+/* the shelf's list, and where the film stands on it, or -1 when the film is not on this shelf at
+ * all.  The films loaded last need not hold the one in the camera, and the shelf opened on the first
+ * of them instead, marking a stock the reader never chose and loading that one on SET */
 static int shelf_list(int g, int film)
 {
-    int at = 0;
+    int at = -1;
     group = g;
     nlist = 0;
     if (g == G_RECENT)
@@ -363,10 +366,13 @@ void shelf_enter(int arg)
     film = fos_clamp(film, 0, fos_nfilms - 1);
     /* the films loaded last, if any have been; else the film's own shelf */
     target = shelf_list(G_RECENT, film);
-    if (!nlist)
+    if (target < 0)
     {
         /* the film's own shelf, then the shelves the dial walks after it: a supply can leave the film's
-         * own shelf empty, and opening there would say there is no film while another shelf has some */
+         * own shelf empty, and opening there would say there is no film while another shelf has some.
+         * The place is -1 when the film is not on a shelf at all, as when the films loaded last do not
+         * hold the one in the camera: opening on their first entry marked a stock the reader never
+         * chose, and loaded that one on SET */
         int start = fos_films[film].group, at = 0;
         while (at < NSHELVES && shelf_order[at] != start) at++;
         target = shelf_list(start, film);
@@ -376,6 +382,7 @@ void shelf_enter(int arg)
             if (g != G_RECENT) target = shelf_list(g, film);
         }
         if (!nlist) target = shelf_list(start, film);       /* nothing anywhere: the empty screen */
+        if (target < 0) target = 0;                         /* the film is on none of them: the first */
     }
     for (int g = 0; g < NSHELVES; g++) group_at[g] = 0;
     group_at[group] = target;
