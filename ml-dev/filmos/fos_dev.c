@@ -2807,7 +2807,10 @@ static int plate_at(int f, int x, int rowbase, int y)
     int q = xx >> 8, r = xx & (PLATE_CELL - 1);
     while (q >= plate_k) q -= plate_k;
     int v = plate[0][((size_t) f * plate_h[0] + yy) * plate_w[0] + ((q << 8) | r)];
-    return v << PLATE_SHIFT;
+    /* a multiply where the shift was: a sum is signed, and a left shift of a negative value is
+     * undefined in C.  The compiler makes it the shift it was, and the sanitisers' job caught the
+     * old form the moment cardtest developed a roll with the plate on (#236). */
+    return v * (1 << PLATE_SHIFT);
 }
 
 /* n pixels of row y from o, the print's column x0: the grain, the draws about the pixel spread
