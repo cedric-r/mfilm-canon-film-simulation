@@ -2622,9 +2622,6 @@ FOS_INLINE int grain_row(const int16_t *w, int x, int q3, int q2, int q1, int q0
  * megabyte is not held against the frame. --- */
 #define NPLATE 1
 #define PLATE_CELL 256       /* the width is a multiple of this, so its fold is a shift */
-#define PLATE_STEP_MUL 43    /* a row starts its own pixel further along about every six rows: one */
-#define PLATE_STEP_SHR 8     /* step is the grain's own step at a clump, and the plate's height is */
-                             /* moved past by then, which is what the height's repeat needs */
 #define PLATE_BYTES (1720 * 1024)   /* what the camera has free, less a little room round it */
 #define PLATE_MAX_H 256      /* a taller texture repeats later than the print: no use for it */
 #define PLATE_MIN_H 32       /* and none shorter than the taps and their wrap want */
@@ -2638,6 +2635,7 @@ FOS_INLINE int grain_row(const int16_t *w, int x, int q3, int q2, int q1, int q0
 static int16_t *plate[NPLATE];      /* the plate, at 16 bits so it fits the 1,784 KB */
 static int plate_w[NPLATE], plate_h[NPLATE];
 static int plate_k, plate_hm;       /* the width over 256, and the height less one */
+static int plate_hlg;               /* and the height's power of two, for the bands */
 static unsigned plate_seed;
 static int plate_nf, plate_pw, plate_q3, plate_q2, plate_q1, plate_q0;
 static int plate_ox, plate_oy;
@@ -2804,6 +2802,8 @@ static void plate_build(unsigned seed, int nf, int pw, int q3, int q2, int q1, i
     /* the key last, once the plate is there: a build that failed leaves it unset, and no later row
      * of this frame asks for it again (finish_grain holds it to plate_tried) */
     plate_k = w >> 8; plate_hm = h - 1;
+    plate_hlg = 0;
+    while ((1 << plate_hlg) < h) plate_hlg++;
     plate_seed = seed; plate_nf = nf; plate_pw = pw;
     plate_q3 = q3; plate_q2 = q2; plate_q1 = q1; plate_q0 = q0;
 #ifdef FOS_DEV_TEST
@@ -2822,12 +2822,30 @@ static void plate_build(unsigned seed, int nf, int pw, int q3, int q2, int q1, i
     }
 }
 
-/* the column a row starts its texture at: the frame's own origin, moved a pixel along about every
- * six rows.  A pixel's step is the step the grain itself takes at its clump, so the seam it leaves
- * is what the grain does anyway, and by the time the texture's own height is past, the row is
- * reading a part of it the row above had not: the height's repeat lands somewhere else.  Worked out
- * once a row, so the hot loop pays only the fold (#188). */
-FOS_INLINE int plate_rowbase(int y) { return plate_ox + (y * PLATE_STEP_MUL >> PLATE_STEP_SHR); }
+/* The column a band of rows starts its texture at: the frame's own origin, moved to another part of
+ * the texture for every band, a band being the texture's own height of rows.  The moves are the bit
+ * reversed numbers, scrambled in order and spread over half the width at least 42 pixels apart, and
+ * each field starts 331 further on, so no two bands repeat at one step and no field's copy of a band
+ * is another's: a repeat would need every field at once, and at one place.
+ *
+ * Two things were tried here and both were wrong, in the same way.  A shear of one pixel a row made a
+ * printed row come back exactly, ten columns along, sixty four rows below, which the eye follows up
+ * the print as a diagonal: measured at 1.000 over 2,726 of the print's 2,736 columns.  A fixed stride
+ * made every band pair repeat at the same step, a ladder at a coarser pitch.  What reads as a repeat
+ * is a copy that lands nearby and at the same place from band to band, and these moves do neither
+ * (#188, the tester's frames).  Worked out once a row, so the hot loop pays only the fold. */
+static const uint16_t band_off[32] = {
+       0,  672,  336, 1008,  168,  840,  504, 1176,
+      84,  756,  420, 1092,  252,  924,  588, 1260,
+      42,  714,  378, 1050,  210,  882,  546, 1218,
+     126,  798,  462, 1134,  294,  966,  630, 1302
+};
+
+FOS_INLINE int plate_rowbase(int y, int f)
+{
+    unsigned band = ((unsigned) y >> plate_hlg) & 31;
+    return plate_ox + (int) (band_off[band] + (unsigned) f * 331);
+}
 
 /* the value at the print's (x, y), read from the texture the row starts at rowbase.  The width's fold
  * is a shift and a loop that runs once, worked out once for all the fields; the height's is a mask.
@@ -2875,13 +2893,14 @@ static __attribute__((noinline)) void finish_grain(uint8_t *o, int n, int pw, un
         for (int f = 0; f < nf; f++)
             for (int k = -vx; k < vx; k++)
                 win[r][f][(x0 + k) & 7] = (int16_t) draw(seed, x0 + k, y - vx + r, f);
-    const int rowbase = pl ? plate_rowbase(y) : 0;
+    int rb[4];
+    if (pl) for (int f = 0; f < nf; f++) rb[f] = plate_rowbase(y, f);
     for (uint8_t *e = o + 3 * n; o < e; o += 3, x0++)
     {
         int k[4];
         if (pl)
         {
-            for (int f = 0; f < nf; f++) k[f] = plate_at(f, x0, rowbase, y);
+            for (int f = 0; f < nf; f++) k[f] = plate_at(f, x0, rb[f], y);
         }
         else
         {
