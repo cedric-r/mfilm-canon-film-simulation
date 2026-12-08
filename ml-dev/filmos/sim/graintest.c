@@ -434,7 +434,12 @@ static void check_plate(int pw, int clump)
     max = fos_dev_test_plate_max();
     snprintf(b, sizeof(b), "the widest sum the build made is %d, which its cell holds as %d of the 32,767 it has",
              raw, max);
-    ok("the plate's sums fit the cell they go into", raw <= 32768 && max <= 32767, b);
+    /* the widest sum a draw makes is a draw's own range, 32,768, and the cell holds it as 16,384:
+     * a table fitted to sum to anything but 256 leaves the sum wider or narrower than that, and a
+     * diagnostic that stopped writing would report nought and pass, which is why the value is held
+     * to the range it reaches rather than only to the cell's (#236, review) */
+    ok("the plate's sums reach a draw's own range and fit the cell they go into",
+       raw == 32768 && max == 16384 && max <= 32767, b);
 
     /* The row where two bands meet, and the row where the read runs off the plate's own height.  A
      * band is the whole texture translated, so the column offset changes at every band boundary: the
