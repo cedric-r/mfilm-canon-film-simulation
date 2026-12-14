@@ -446,7 +446,9 @@ static void check_plate(int pw, int clump)
     /* the widest sum a draw makes is a draw's own range, 32,768, and the cell holds it as 16,384:
      * a table fitted to sum to anything but 256 leaves the sum wider or narrower than that, and a
      * diagnostic that stopped writing would report nought and pass, which is why the value is held
-     * to the range it reaches rather than only to the cell's (#236, review) */
+     * to the range it reaches rather than only to the cell's (#236, review).  The equality holds
+     * because this call draws at clump nought on a plate of this size, where the extreme is in the
+     * sample with certainty; a plate at the smallest size could report 32,767 and want it widened */
     ok("the plate's sums reach a draw's own range and fit the cell they go into",
        raw == 32768 && max == 16384 && max <= 32767, b);
 

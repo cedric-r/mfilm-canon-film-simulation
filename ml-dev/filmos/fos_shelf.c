@@ -241,6 +241,7 @@ static int shelf_list(int g, int film)
     {
         for (int k = 0; k < nfavs; k++)
         {
+            if (!sup_has(favs[k])) continue;    /* the starred shelf keeps to the supply like the rest */
             if (favs[k] == film) at = nlist;
             list[nlist++] = favs[k];
         }

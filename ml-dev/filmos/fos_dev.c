@@ -1992,6 +1992,8 @@ struct fos_dev *fos_dev_start(const char *cr2, const char *print, int film, int 
     struct fos_dev *d = fos_port_alloc(sizeof(struct fos_dev));
     if (!d) return 0;
     memset(d, 0, sizeof(*d));
+    d->push_grain = 1.0f;      /* one and not nought: nought is what a two stop pull leaves, and the
+                                * sites that read it would take that for no push at all (#236, review) */
     d->clip = 4096;
     snprintf(d->cr2, sizeof(d->cr2), "%s", cr2);
     snprintf(d->print, sizeof(d->print), "%s", print);
@@ -3078,7 +3080,7 @@ static __attribute__((noinline)) void stage_finish(struct fos_dev *d, int y)
     grain_taps(c, &q3, &q2, &q1, &q0);
     /* the clump is the print's own width's, as the enlargement's is: the screen print is only
      * FOS_PRINT_W wide on a landscape frame, and a portrait or cropped one is narrower still */
-    int grain = grain_strength(L->grain * (d->push_grain > 0.0f ? d->push_grain : 1.0f), pw, grain_half_w(d->crop_w, d->crop_h, d->rows_axis_x), q3, q2, q1, q0);
+    int grain = grain_strength(L->grain * d->push_grain, pw, grain_half_w(d->crop_w, d->crop_h, d->rows_axis_x), q3, q2, q1, q0);
     if (grain) finish_grain(o + 3 * px0, pw, pw, d->seed, grain, L->mono, px0, y, q3, q2, q1, q0);
 }
 
@@ -3290,9 +3292,11 @@ static __attribute__((noinline)) void big_finish(struct fos_dev *d, int y, uint8
     finish_pos(d->blin, d->bcam, bw, 4096 - d->bvig_y[y], d->bvig_x, d->glow ? grow : 0, d->bgx, d->bfx, hal,
                (int) (L->hal_thr * 4096));
     finish_lut(d->bcam, rgb, bw);
+    push_apply(d, rgb, bw);             /* the screen print has had it since the push landed; the big
+                                         * print is what the JPEG and the zoom file are at M and L (#236, review) */
     int c = grain_clump(L, bw, grain_ref(d)), q3, q2, q1, q0;
     grain_taps(c, &q3, &q2, &q1, &q0);
-    int grain = grain_strength(L->grain * (d->push_grain > 0.0f ? d->push_grain : 1.0f), bw, grain_half_w(d->crop_w, d->crop_h, d->rows_axis_x), q3, q2, q1, q0);
+    int grain = grain_strength(L->grain * d->push_grain, bw, grain_half_w(d->crop_w, d->crop_h, d->rows_axis_x), q3, q2, q1, q0);
     if (grain) finish_grain(rgb, bw, bw, d->seed, grain, L->mono, 0, y, q3, q2, q1, q0);
     stamp_row(d->smask[1], d->sm_w[1], d->sm_h[1], rgb, bw, d->bh, y, L->mono);
 }

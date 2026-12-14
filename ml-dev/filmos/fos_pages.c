@@ -1274,7 +1274,7 @@ int roll_update(int dt)
         if (rewind_t > 1500)
         {
             fos_port_roll(&ui_roll);
-    fos_supply_watch(&ui_roll);
+            fos_supply_watch(&ui_roll);
             if (rewind_then)
             {
                 dark_queue_clear();
