@@ -3,7 +3,8 @@ M-Film for the camera (Film OS + Magic Lantern)
 M-Film by HNGSeries, built on Magic Lantern.
 
 What is in here: autoexec.bin, the ML/ folder and ML-SETUP.FIR, for ONE camera model and
-ONE Canon firmware version (the zip's name says which, e.g. 650D.104 = EOS 650D, firmware 1.0.4).
+ONE Canon firmware version (the zip's name says which, e.g. mfilm-650d-104-0.2.5.zip = EOS 650D,
+firmware 1.0.4, M-Film 0.2.5; _BETA at the end marks a camera not yet tried, or with a known problem).
 The 1300D's zip has no ML-SETUP.FIR: Magic Lantern doesn't make one for it. It has mlinstall instead, in
 the folder mlinstall-for-your-computer, which doesn't go on the card. See "1300D" below.
 The EOS M2's zip has no ML-SETUP.FIR either: none for the M2 can be traced to Magic Lantern's
@@ -97,7 +98,7 @@ Logs for a bug report: ML/FILMROLL.LOG on the card.
 
 Free software (GPL-2.0, LICENSE.txt; the source is at https://github.com/HNGSeries/mfilm-canon-film-simulation).
 Other parts and their licences: THIRD_PARTY.txt. The colour tables of 53 films (in ML/DARKROOM) are adapted
-from Pat David's film emulation tables, and those of 9 are derived from spektrafilm by Andrea Volpato
+from Pat David's film emulation tables, and those of 20 are derived from spektrafilm by Andrea Volpato
 (https://github.com/andreavolpato/spektrafilm; SPEKTRAFILM_LICENSE.txt, SPEKTRAFILM_CHANGELOG.txt). They are
 CC BY-SA 4.0, not GPL-2.0.
 Buy the developer a coffee: https://buy.stripe.com/7sY14p8d93QE5Ny5M58so02

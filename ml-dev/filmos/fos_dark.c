@@ -36,6 +36,18 @@ static struct dark_mem
 
 static int nrolls;
 
+/* the first n characters of src, as fos_copy (fos.h) does, but a call: the
+ * camera's build won't inline fos_copy everywhere it is used here, and takes
+ * that as an error. Not snprintf's "%.*s" or "%.8s": Canon's snprintf
+ * doesn't know a precision on a string, and printed ".*s" (#244). */
+static char *cut_copy(char *dst, int size, const char *src, int n)
+{
+    int i = 0;
+    for (; i < n && i < size - 1 && src[i]; i++) dst[i] = src[i];
+    if (size > 0) dst[i] = 0;
+    return dst;
+}
+
 static int dark_mem()
 {
     if (!dm && (dm = fos_port_alloc(sizeof(*dm)))) memset(dm, 0, sizeof(*dm));
@@ -72,6 +84,9 @@ static int is_waiting(const struct fos_lab_roll *r)
     return !is_developed(r) && (!r->in_camera || finished_in_camera(r)) && r->shot > 0;
 }
 static int has_prints(const struct fos_lab_roll *r) { return r->sheet || r->developed > 0; }
+/* a developed roll out of the camera can be developed again, its prints made anew from its RAW files: after
+ * Date stamp was turned on, at another size (M-Film for Sony's MOVIE in its darkroom) */
+static int can_again(const struct fos_lab_roll *r) { return !r->in_camera && is_developed(r) && r->shot > 0; }
 
 /* about how long a frame takes at each print size: a guess, until one has
  * been developed at that size. The bigger print is finished pixel by pixel,
@@ -102,7 +117,7 @@ static const char *short_date(const char *when)
     int m = (when[5] - '0') * 10 + (when[6] - '0');
     if (strlen(when) < 10 || m < 1 || m > 12) return "";
     char year[5];
-    snprintf(b, sizeof(b), "%c%c %s %s", when[8] == '0' ? ' ' : when[8], when[9], mon[m - 1], fos_copy(year, sizeof(year), when, 4));
+    snprintf(b, sizeof(b), "%c%c %s %s", when[8] == '0' ? ' ' : when[8], when[9], mon[m - 1], cut_copy(year, sizeof(year), when, 4));
     return b[0] == ' ' ? b + 1 : b;
 }
 
@@ -115,9 +130,10 @@ static int dk_hints_for = -1;           /* the hints show what SET does on this 
 /* Delete roll (LEFT, a roll out of the camera): which part, then sure? The
  * files go once the sheet is down, under a toast saying so. */
 enum { DEL_NONE, DEL_WHICH, DEL_PRINTS, DEL_WHOLE,
-       ASK_DEVELOP };                   /* the same sheet asks before developing: SET goes, INFO changes the print size */
+       ASK_DEVELOP,                     /* the same sheet asks before developing: SET goes, INFO changes the print size */
+       ASK_AGAIN };                     /* and before developing a developed roll again (RIGHT): its prints go first */
 static int dk_ask, dk_said;             /* the sheet up; what it said, while it goes down */
-static int dk_doing;                    /* DEL_PRINTS or DEL_WHOLE: confirmed */
+static int dk_doing;                    /* DEL_PRINTS, DEL_WHOLE or ASK_AGAIN: confirmed */
 static struct spring dk_sheet;
 static int dk_sheet_drawn;
 static int dark_bake_due;
@@ -182,7 +198,8 @@ static void dark_hints()
     else if (r && has_prints(r)) h[n++] = (struct hint) { "SET", "Prints" };
     if (count_waiting(0)) h[n++] = (struct hint) { FOS_KEY_INFO, dev };
     if (r && !r->in_camera) h[n++] = (struct hint) { "<", "Delete" };
-    h[n++] = (struct hint) { "PLAY", "Prints" };
+    if (r && can_again(r)) h[n++] = (struct hint) { ">", "Develop again" };
+    else h[n++] = (struct hint) { "PLAY", "Prints" };
     h[n++] = (struct hint) { "MENU", "Back" };
     ui_bg_restore(0, HINTS_Y, FOS_W, FOS_H - HINTS_Y);
     ui_hints(h, n);
@@ -241,8 +258,17 @@ void dark_key(int k)
     }
     const struct fos_lab_roll *r = nrolls ? &rolls[dk_sel] : 0;
     if (dk_doing) return;
-    if (dk_ask == ASK_DEVELOP)
+    if (dk_ask == ASK_DEVELOP || dk_ask == ASK_AGAIN)
     {
+        if (k == FK_SET && dk_ask == ASK_AGAIN)
+        {
+            /* its prints go once the sheet is down, then it is developed */
+            dk_doing = ASK_AGAIN;
+            dk_ask = DEL_NONE;
+            ui_toast("Clearing its prints" T_ELLIPSIS);
+            ui_damage_all();
+            return;
+        }
         if (k == FK_SET) { dk_ask = DEL_NONE; dark_develop(); return; }
         if (k == FK_MENU) dk_ask = DEL_NONE;
         else if (k == FK_INFO || k == FK_RIGHT || k == FK_WHEEL_R) fos_port_set(FS_SIZE, (cur_size() + 1) % FOS_SIZES);
@@ -274,6 +300,7 @@ void dark_key(int k)
             break;
         case FK_SET: case FK_RIGHT: case FK_LEFT:
             if (!r) break;
+            if (k == FK_RIGHT && can_again(r)) { dk_ask = ASK_AGAIN; break; }
             /* LEFT: Delete roll, never the one in the camera */
             if (r->in_camera && (k == FK_LEFT || !finished_in_camera(r)))
                 ui_toast(ui_realistic() ? "Still in the camera " T_MDASH " rewind it first"
@@ -299,11 +326,21 @@ void dark_key(int k)
     ui_damage(DK_Y - 4, FOS_H);
 }
 
-/* the confirmed Delete roll, with the sheet down and the toast up */
+/* the confirmed Delete roll, with the sheet down and the toast up; Develop again: its prints, then develop it */
 static void dark_delete()
 {
-    int left = fos_lab_delete(rolls[dk_sel].number, dk_doing == DEL_WHOLE, dm->frames);
+    int number = rolls[dk_sel].number, again = dk_doing == ASK_AGAIN;
+    int left = fos_lab_delete(number, dk_doing == DEL_WHOLE, dm->frames);
     dk_doing = DEL_NONE;
+    if (again && !left)
+    {
+        rescan();
+        dark_queue_clear();
+        dark_queue_add(number);
+        ui_go(SCR_DEVELOP, 0, GO_FADE);
+        return;
+    }
+    if (again) { ui_toast("Its prints could not all be cleared"); rescan(); dark_bake(); ui_clobbered = 1; return; }
     ui_toast(left ? "Not all of it could be deleted" : "Deleted");
     rescan();
     memset(marked, 0, sizeof(marked));
@@ -321,7 +358,7 @@ int dark_update(int dt)
     if (moving) ui_damage(DK_Y - 4, DK_Y + DK_ROWS * DK_ROW + 4);
     if (dm && spring_step(&dk_sheet, dk_ask ? 1 : 0, dt, 3.0f, 0.95f)) { moving = 1; ui_damage_all(); }
     if (dk_doing && dk_sheet.x <= 0.002f) dark_delete();
-    if (dk_ask == ASK_DEVELOP) dark_bake_due = 1;       /* the time on top follows the size chosen */
+    if (dk_ask == ASK_DEVELOP || dk_ask == ASK_AGAIN) dark_bake_due = 1;       /* the time on top follows the size chosen */
     else if (dark_bake_due && dk_sheet.x <= 0.002f) { dark_bake_due = 0; dark_bake(); ui_clobbered = 1; ui_damage_all(); moving = 1; }
     return moving;
 }
@@ -365,6 +402,20 @@ static void dark_sheet()
     if (dk_ask) dk_said = dk_ask;
     const struct fos_lab_roll *r = &rolls[dk_sel];
     char t[48], b[96];
+    if (dk_said == ASK_AGAIN)
+    {
+        /* one roll, all its frames, from its RAW files: its prints and their JPEGs go first */
+        static const char *const names[FOS_SIZES] = { "Small", "Medium", "Large" };
+        char eta[32], alt[24];
+        int size = cur_size();
+        format_eta(eta, sizeof(eta), r->shot, ms_per_frame[size], 0);
+        snprintf(t, sizeof(t), "Develop roll %03d again?", r->number);
+        snprintf(b, sizeof(b), "New prints of its %d frame%s, as set now%s " T_DOT " %s " T_DOT " %s", r->shot, r->shot == 1 ? "" : "s",
+                 fos_port_get(FS_STAMP) ? ", dated" : "", names[size], eta);
+        snprintf(alt, sizeof(alt), "Size: %s", names[size]);
+        ui_sheet3(dk_sheet.x, t, b, "Develop again", alt, "Cancel");
+        return;
+    }
     if (dk_said == ASK_DEVELOP)
     {
         /* what will be developed, how big, how long it should take */
@@ -631,7 +682,7 @@ static void next_job()
             {
                 const char *base = strrchr(f->cr2, '/');
                 char name[9];
-                snprintf(jpeg, sizeof(jpeg), "%s/%s.JPG", dcim_dir, fos_copy(name, sizeof(name), base ? base + 1 : f->cr2, 8));
+                snprintf(jpeg, sizeof(jpeg), "%s/%s.JPG", dcim_dir, cut_copy(name, sizeof(name), base ? base + 1 : f->cr2, 8));
             }
             /* developed before (and, by this version, written to DCIM too) */
             if (file_exists(path) && (!jpeg[0] || f->missing || file_exists(jpeg))) continue;
@@ -642,7 +693,9 @@ static void next_job()
                 snprintf(msg, sizeof(msg), "darkroom: roll %03d frame %d: its film (%s) is not on the shelf any more", cur_roll,
                          f->no, cur_gone);
                 fos_port_log(msg);
-                snprintf(last_error, sizeof(last_error), "%.15s has left the shelf " T_MDASH " the RAWs are still on the card", cur_gone);
+                char film[16];
+                snprintf(last_error, sizeof(last_error), "%s has left the shelf " T_MDASH " the RAWs are still on the card",
+                         cut_copy(film, sizeof(film), cur_gone, 15));
                 failed_frames++;
                 done_frames++;
                 continue;
@@ -659,8 +712,10 @@ static void next_job()
                 if (f->jpeg)
                 {
                     jpeg_frames++;
+                    char name[9];
                     if (jpeg_frames == 1)
-                        snprintf(last_error, sizeof(last_error), "%.8s was shot as JPEG " T_MDASH " set Image quality to RAW", base);
+                        snprintf(last_error, sizeof(last_error), "%s was shot as JPEG " T_MDASH " set Image quality to RAW",
+                                 cut_copy(name, sizeof(name), base, 8));
                     else
                         snprintf(last_error, sizeof(last_error), "%d frames were shot as JPEG " T_MDASH " set Image quality to RAW",
                                  jpeg_frames);
@@ -1028,14 +1083,14 @@ static void text_lines_c(const struct fos_font *f, int cx, int y, int dy, int w,
     {
         cut = (int) (dash - s);
         next = cut + (int) strlen(" " T_MDASH " ");
-        snprintf(a, sizeof(a), "%.*s", cut, s);
+        cut_copy(a, sizeof(a), s, cut);
         if (fos_text_w(f, a, 0) > w) cut = -1;
     }
     if (cut < 0)
         for (int i = (int) strlen(s) - 1; i > 0; i--)
         {
             if (s[i] != ' ') continue;
-            snprintf(a, sizeof(a), "%.*s", i, s);
+            cut_copy(a, sizeof(a), s, i);
             if (fos_text_w(f, a, 0) <= w) { cut = i; next = i + 1; break; }
         }
     if (cut < 0)
@@ -1043,7 +1098,7 @@ static void text_lines_c(const struct fos_font *f, int cx, int y, int dy, int w,
         fos_text_c(cv, f, cx, y, s, c, OPAQUE, 0);
         return;
     }
-    snprintf(a, sizeof(a), "%.*s", cut, s);
+    cut_copy(a, sizeof(a), s, cut);
     snprintf(b, sizeof(b), "%s", s + next);
     if (b[0] >= 'a' && b[0] <= 'z') b[0] += 'A' - 'a';      /* a sentence of its own */
     fos_text_c(cv, f, cx, y, a, c, OPAQUE, 0);
@@ -1586,7 +1641,8 @@ void prints_draw()
         {
             const char *base = strrchr(m->cr2, '/');
             base = base ? base + 1 : m->cr2;
-            if (m->jpeg) snprintf(b, sizeof(b), "%.8s was shot as JPEG: set Image quality to RAW", base);
+            char name[9];
+            if (m->jpeg) snprintf(b, sizeof(b), "%s was shot as JPEG: set Image quality to RAW", cut_copy(name, sizeof(name), base, 8));
             else if (m->cr2[0]) snprintf(b, sizeof(b), "%s isn't on the card", base);
             else snprintf(b, sizeof(b), "No RAW file was logged for it");
             ui_photo_text(&fos_font_sm, 360, 274, b, 0, 1);
