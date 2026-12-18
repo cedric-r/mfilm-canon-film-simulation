@@ -203,6 +203,9 @@ void fos_port_close(void *f);
 const char *fos_port_card();                                /* the card's root, ending in '/' */
 /* every entry of a directory, until fn returns 0; < 0 if it can't be read */
 int  fos_port_list(const char *dir, int (*fn)(void *ctx, const char *name, int is_dir), void *ctx);
+/* in fn, before it lists anything else: the size in bytes of the entry it was called for */
+int  fos_port_listed_size();
+int  fos_port_size(const char *path);                       /* a file's size in bytes, < 0 if there is none */
 int  fos_port_mkdir(const char *path);                      /* 0 on success or if it exists */
 /* a file, or an empty folder (never called on one with anything in it);
  * 0 once it isn't there, removed or never there */
@@ -244,7 +247,11 @@ int  fos_port_dev_cap();
 
 /* frame times, summed over about a second of animation; open_ms is how
  * long the film OS took to show its first frame (first report only) */
-struct fos_stat { int frames, draw_ms, present_ms, rest_ms, worst_ms, open_ms, cans_ms; };   /* cans_ms: part of draw_ms */
+/* cans_ms: part of draw_ms. paint_ms: the labels painted in those frames (the card is read for each),
+ * not part of draw_ms; worst_ms has it. labels, labels_ms: every label painted and the time they
+ * took, those painted while the shelf rests among them. coarse: the frames whose canisters were
+ * drawn coarse (fos_can_pose) */
+struct fos_stat { int frames, draw_ms, present_ms, rest_ms, worst_ms, open_ms, cans_ms, paint_ms, labels, labels_ms, coarse; };
 void fos_port_stat(const struct fos_stat *s);   /* keep it, don't log while animating */
 
 /* ---------------------------------------------------------------- the viewfinder HUD */
@@ -299,13 +306,16 @@ struct fos_can;
 struct fos_can *fos_can_new(int film, int exposures);
 void fos_can_free(struct fos_can *c);
 void fos_can_set_exposures(struct fos_can *c, int exposures);
+int  fos_can_exposures(const struct fos_can *c);
 
 /* draw a canister standing on floor_y, centred on cx (1/256 px);
  * scale 256 = full size, rot = turn (0..65535, 0 = label to the front),
  * light 0..256 dims it for depth, leader 0 = none, 256 = the usual tongue,
  * more = pulled further out, reflect 0..256 = its mirror image in the floor,
  * fast = moving too quickly to need the label filtered between texels */
-struct fos_can_pose { int cx8, floor_y, scale, rot, light, leader, reflect, fast; };
+/* coarse: every other column is drawn and shown twice, for a camera that can't keep up while the
+ * canisters move (the shelf asks for it, never for one at rest); no reflection then */
+struct fos_can_pose { int cx8, floor_y, scale, rot, light, leader, reflect, fast, coarse; };
 void fos_can_draw(struct fos_canvas *cv, struct fos_can *c, const struct fos_can_pose *p);
 int  fos_can_height(int scale);
 int  fos_can_width(int scale);

@@ -112,6 +112,32 @@ static void sample_path(char *buf, int size, int film)
 
 /* ---------------------------------------------------------------- canisters */
 
+/* what the labels say of the roll's length (ui_cans_exposures); 0 until the shelf has said */
+static int cans_exposures;
+
+/* the film paint_ahead found no memory for, -1 if none: forgotten when the shelf is entered and
+ * when the labels are given up, which is when there may be room again */
+static int ahead_failed = -1;
+
+/* a label painted: the card is read for it, so its time is kept out of the frame's (ui_paint_ms) */
+static struct fos_can *can_painted(struct fos_can *c, int film)
+{
+    int t0 = fos_port_ms();
+    if (c) fos_can_set_exposures(c, cans_exposures);
+    else c = fos_can_new(film, cans_exposures ? cans_exposures : fos_exposure_choices[exp_sel]);
+    ui_paint_ms += fos_port_ms() - t0;
+    ui_paints++;
+    return c;
+}
+
+/* where the film's canister is kept, painted for the roll's length or not; -1 if it isn't kept */
+static int can_kept(int film)
+{
+    for (int i = 0; i < MAX_CANS; i++)
+        if (cans[i].c && cans[i].film == film) return i;
+    return -1;
+}
+
 /* a film's canister: kept painted for the last few asked for */
 struct fos_can *ui_can(int film)
 {
@@ -122,12 +148,15 @@ struct fos_can *ui_can(int film)
         if (cans[i].c && cans[i].film == film)
         {
             cans[i].used = ++can_clock;
+            /* the roll's length changed since it was painted: its label says the new one from here */
+            if (cans_exposures && fos_can_exposures(cans[i].c) != cans_exposures)
+                can_painted(cans[i].c, film);
             return cans[i].c;
         }
         if (!cans[i].c || (cans[slot].c && cans[i].used < cans[slot].used)) slot = i;
     }
     fos_can_free(cans[slot].c);
-    cans[slot].c = fos_can_new(film, fos_exposure_choices[exp_sel]);
+    cans[slot].c = can_painted(0, film);
     cans[slot].film = film;
     cans[slot].used = ++can_clock;
     return cans[slot].c;
@@ -138,6 +167,7 @@ void ui_cans_free()
     fos_port_free(info_mask);
     info_mask = 0;
     info_film = -1;
+    ahead_failed = -1;
     for (int i = 0; i < MAX_CANS; i++)
     {
         fos_can_free(cans[i].c);
@@ -145,10 +175,11 @@ void ui_cans_free()
     }
 }
 
+/* the roll's length on every label: each is painted again when it is next shown, not all of them
+ * now (INFO on the shelf painted up to ten labels before its next frame) */
 void ui_cans_exposures(int exposures)
 {
-    for (int i = 0; i < MAX_CANS; i++)
-        if (cans[i].c) fos_can_set_exposures(cans[i].c, exposures);
+    cans_exposures = exposures;
 }
 
 /* is that film in the supply at all? The chip follows the film rather than filtering it out, so a film
@@ -302,6 +333,37 @@ static void paint_around(int at)
     }
 }
 
+/* While the shelf rests, the labels the next turns of the dial bring in are painted, one each time
+ * round the loop: those of the films three and four places either side of the middle (the ones up
+ * to two away are on show, so painted). A turn of the dial then finds its new canister painted,
+ * and the glide's frames don't wait for the card. The nine from four before to four after are
+ * marked as used first, so the one given up for a new label is none of them: the canisters kept
+ * must be at least those nine (the new one is among them) */
+#define AHEAD 4
+typedef char cans_hold_the_ones_ahead[MAX_CANS >= 2 * AHEAD + 1 ? 1 : -1];
+static void paint_ahead()
+{
+    int want = -1;
+    for (int d = 1; d <= AHEAD && want < 0; d++)
+        for (int sg = 1; sg >= -1 && want < 0; sg -= 2)
+        {
+            int i = target + sg * d;
+            if (i < 0 || i >= nlist) continue;
+            int k = can_kept(list[i]);
+            if (k < 0 || (cans_exposures && fos_can_exposures(cans[k].c) != cans_exposures)) want = list[i];
+        }
+    /* no memory for it a moment ago: not asked for again each time round */
+    if (want < 0 || want == ahead_failed) return;
+    for (int d = AHEAD; d >= 0; d--)
+        for (int sg = -1; sg <= 1; sg += 2)
+        {
+            int i = target + sg * d, k;
+            if (i < 0 || i >= nlist || (k = can_kept(list[i])) < 0) continue;
+            cans[k].used = ++can_clock;
+        }
+    ahead_failed = ui_can(want) ? -1 : want;
+}
+
 /* ---------------------------------------------------------------- the stage */
 
 static float absf(float v) { return v < 0 ? -v : v; }
@@ -342,8 +404,11 @@ static int stage_lv(int x, int y)
 
 /* the stage: a backdrop lit from above, a floor, a pool of light in the
  * middle. The light changes slowly, so it is worked out every 8 px and
- * stepped in between; rows y0..y1-1 only */
-static void stage_bg(int y0, int y1)
+ * stepped in between; rows y0..y1-1 only. Kept apart from stage_bg, as
+ * label_run is from draw_body, so the loop has the registers to itself:
+ * inlined there it took a fifth more instructions */
+__attribute__((noinline))
+static void stage_work(int y0, int y1)
 {
     const int mul = fos_ramp_mul[RAMP_GRAY];
     const int base = fos_ramp_base[RAMP_GRAY], last = fos_ramp_last[RAMP_GRAY];
@@ -366,7 +431,28 @@ static void stage_bg(int y0, int y1)
     }
 }
 
+/* The stage as it was last worked out, kept while the shelf is up: it is the same on every shelf,
+ * and working it out again (a shelf changed, a roll loaded, a film starred, a new minute) took as
+ * long as two frames of the glide. Without the room for it, it is worked out each time, as before */
+static uint8_t *stage_kept;
+static int stage_no_room;           /* asked for and not given: not asked for again until the shelf is left */
+
+static void stage_bg(int y0, int y1)
+{
+    if (stage_kept)
+    {
+        memcpy(&ui_bg[y0 * FOS_W], &stage_kept[y0 * FOS_W], (y1 - y0) * FOS_W);
+        return;
+    }
+    stage_work(y0, y1);
+    if (y0 != 0 || y1 != FOS_H || stage_no_room) return;
+    stage_kept = fos_port_alloc(FOS_W * FOS_H);
+    if (stage_kept) memcpy(stage_kept, ui_bg, FOS_W * FOS_H);
+    else stage_no_room = 1;
+}
+
 /* where film i stands for carousel offset d (films from the middle) */
+#define COARSE_V 0.3f       /* films a second */
 static void pose_of(float d, struct fos_can_pose *p, float lift, float spread)
 {
     float ad = absf(d);
@@ -383,6 +469,11 @@ static void pose_of(float d, struct fos_can_pose *p, float lift, float spread)
     p->light = (int) (clampf(light, 0, 1) * 256);
     p->leader = 256;
     p->fast = absf(pos.v) > 1.2f;      /* films a second: too quick to see the fine print */
+    /* A camera that can't keep up (the canisters at their simplest, fos_can_quality 0) draws them
+     * coarse while the shelf moves: every other column, shown twice. An EOS M's shelf was 13 frames
+     * a second, 43% of each frame the canisters, and giving up the reflections had spared 4% of it.
+     * Not as it comes to rest: the last frames of a glide are slower than this, and drawn whole */
+    p->coarse = fos_can_quality == 0 && absf(pos.v) > COARSE_V;
     /* the middle one is mirrored in the floor, fading as it leaves */
     p->reflect = (int) (64 * clampf(1.25f - absf(d), 0, 1));
 }
@@ -459,6 +550,7 @@ void shelf_enter(int arg)
     group_at[group] = target;
     drop.x = 0; drop.v = 0;
     pos.x = target; pos.v = 0;
+    ui_coarse = 0;
     /* arriving from elsewhere: the shelf glides in from one film over */
     if (arg == 0) pos.x = target - 0.6f;
     nudge = 0;
@@ -473,17 +565,25 @@ void shelf_enter(int arg)
     void *f = fos_port_open(path, 0);
     has_samples = f != 0;
     if (f) fos_port_close(f);
-    paint_around(target);
+    /* the roll's length first: a label painted before it is said would be painted for the length
+     * the shelf was left with (INFO, and no film loaded), and again in the first frame */
     ui_cans_exposures(fos_exposure_choices[exp_sel]);
+    ahead_failed = -1;
+    paint_around(target);
     bake();
 }
 
 void shelf_leave()
 {
+    /* the stage's memory is for the shelf only: the darkroom wants all there is */
+    fos_port_free(stage_kept);
+    stage_kept = 0;
+    stage_no_room = 0;
     if (sm_have) fos_print_free(&sm_print);
     sm_have = 0;
     if (sm_state != SM_OFF) fos_port_palette();
     sm_state = SM_OFF;
+    ui_coarse = 0;
 }
 
 static int roll_in_progress()
@@ -655,6 +755,7 @@ static void sample_draw()
     if (sm_state == SM_WAIT)
     {
         memset(cv->px, fos_ix(FC(RAMP_GRAY, 0)), FOS_W * FOS_H);
+        ui_coarse = 0;              /* no canister is left on it */
         ui_clobbered = 0;
         ui_damage_all();
         sm_black = 1;
@@ -769,7 +870,9 @@ void shelf_key(int k)
             pos.x = target; pos.v = 0;
             drop.x = 1; drop.v = 0;
             drop_dir = dir;
-            paint_around(target);
+            /* no label is painted here: the canisters drop in out of the dark, the middle one
+             * first, and each is painted in the frame that first shows it (draw_canisters).
+             * Painting the seven of them before the first frame held the shelf's change back */
             bake();
             ui_clobbered = 1;
             break;
@@ -857,8 +960,16 @@ int shelf_update(int dt)
         moving = 1;
         if (load_t > 1900) ui_leave();
     }
+    if (!moving && ui_coarse)
+    {
+        /* put at rest with the coarse canisters still on screen (gliding to rest it never is: its
+         * last frames are slower than COARSE_V). Drawn once more, whole */
+        moving = 1;
+    }
     if (moving)
         shelf_damage();
+    else if (!loading && !asking && ui_settled())
+        paint_ahead();
     return moving;
 }
 
@@ -888,7 +999,7 @@ static void draw_star(int cx8, int cy8, int r8, fcol c, int alpha)
 
 static void draw_canisters(float lift_mid, float spread, float fade_sides, int leader_mid)
 {
-    int t0 = fos_port_ms();
+    int t0 = fos_port_ms(), paint0 = ui_paint_ms;
     struct { int i; float d; } order[8];
     int n = 0;
     for (int i = 0; i < nlist && n < 8; i++)
@@ -907,6 +1018,7 @@ static void draw_canisters(float lift_mid, float spread, float fade_sides, int l
                 order[b].i = ti; order[b].d = td;
             }
 
+    ui_coarse = 0;
     for (int k = 0; k < n; k++)
     {
         int i = list[order[k].i];
@@ -929,6 +1041,7 @@ static void draw_canisters(float lift_mid, float spread, float fade_sides, int l
         int w = fos_can_width(p.scale);
         contact_shadow(p.cx8 >> 8, p.floor_y, w * 6 / 10, 7 * p.scale / 256 + 2, 150 * p.light / 256);
         fos_can_draw(cv, c, &p);
+        ui_coarse |= p.coarse;
 
         /* the film that is in the camera wears a tag */
         int cx = p.cx8 >> 8, top = p.floor_y - fos_can_height(p.scale) - 14;
@@ -945,7 +1058,7 @@ static void draw_canisters(float lift_mid, float spread, float fade_sides, int l
             draw_star(p.cx8 + w * 128 + 8 * p.scale, (top + 36) * 256 + 0 * p.scale, 9 * p.scale, C_ACCENT,
                       p.light >= 250 ? OPAQUE : p.light);
     }
-    ui_cans_ms += fos_port_ms() - t0;
+    ui_cans_ms += fos_port_ms() - t0 - (ui_paint_ms - paint0);
 }
 
 /* chips under the name: fixed sizes, so only the values change */

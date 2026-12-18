@@ -17,6 +17,8 @@ int ui_now;
 struct fos_roll ui_roll;
 int ui_clobbered = 1;
 int ui_cans_ms;
+int ui_paint_ms, ui_paints;
+int ui_coarse;
 
 static struct fos_canvas canvas;
 static uint8_t *buf_cv, *buf_bg, *buf_snap;
@@ -251,10 +253,23 @@ void ui_status_bar(const char *title)
     }
 }
 
+/* The screens name Canon's buttons; FOS_KEYS_FUJI gives them the names printed
+ * on a Fujifilm (ml-dev/fuji): MENU/OK sets, DISP/BACK goes back, Fn is INFO */
+static const char *key_name(const char *key)
+{
+#ifdef FOS_KEYS_FUJI
+    if (!strcmp(key, "SET")) return "OK";
+    if (!strcmp(key, "MENU")) return "BACK";
+    if (!strcmp(key, "INFO")) return "FN";
+#endif
+    return key;
+}
+
 int ui_keycap(int x, int base, const char *key)
 {
     /* arrows are drawn ("<>", "^v", or "<" alone), words are written */
     int w;
+    key = key_name(key);
     if (key[0] == '<' || key[0] == '^')
     {
         w = key[1] ? 34 : 22;
@@ -272,7 +287,7 @@ int ui_keycap(int x, int base, const char *key)
 
 static int keycap_w(const char *key)
 {
-    return key[0] == '<' || key[0] == '^' ? (key[1] ? 34 : 22) : fos_text_w(&fos_font_xs, key, 16) + 14;
+    return key[0] == '<' || key[0] == '^' ? (key[1] ? 34 : 22) : fos_text_w(&fos_font_xs, key_name(key), 16) + 14;
 }
 
 void ui_hints(const struct hint *h, int n)
@@ -566,6 +581,9 @@ void ui_go(int to, int arg, int how)
     if (screen == SCR_SHELF) shelf_leave();
     if (screen == SCR_DEVELOP) develop_leave();
     if (screen == SCR_PRINTS) prints_leave();
+    /* the darkroom shows no canister and wants the memory (a print's grain alone is over a
+     * megabyte): the shelf's painted labels are given up, and painted again when it is next shown */
+    if (to == SCR_DARK || to == SCR_DEVELOP) ui_cans_free();
     screen = to;
     tr_t = 0;
     tr_len = fade ? FADE_LEN : 0;
@@ -713,15 +731,31 @@ void fos_ui_init()
 static struct fos_stat stat;
 static int stat_since, frame_end;
 
-static void frame_stats(int draw_ms, int present_ms)
+/* the labels painted since this was last asked (ui_paint_ms, ui_paints), counted; the time they took */
+static int labels_counted()
+{
+    int ms = ui_paint_ms;
+    stat.labels += ui_paints;
+    stat.labels_ms += ms;
+    ui_paints = ui_paint_ms = 0;
+    return ms;
+}
+
+/* A frame's times. draw_ms is the drawing without the labels painted in it, and paint_ms those
+ * labels and the ones painted for the frame before its drawing began (a shelf entered): the card is
+ * read for a label, and simpler canisters wouldn't have spared it, so it is kept out of the average
+ * that asks for them. It is the frame's time all the same: the worst frame and the log have it */
+static void frame_stats(int draw_ms, int paint_ms, int present_ms)
 {
     static int slow, quick;
     stat.frames++;
     stat.cans_ms += ui_cans_ms;
     ui_cans_ms = 0;
+    stat.coarse += ui_coarse;
     stat.draw_ms += draw_ms;
+    stat.paint_ms += paint_ms;
     stat.present_ms += present_ms;
-    if (draw_ms + present_ms > stat.worst_ms) stat.worst_ms = draw_ms + present_ms;
+    if (draw_ms + paint_ms + present_ms > stat.worst_ms) stat.worst_ms = draw_ms + paint_ms + present_ms;
     frame_end = fos_port_ms();
     if (ui_now - stat_since < 1000) return;
     fos_port_stat(&stat);
@@ -736,7 +770,9 @@ static void frame_stats(int draw_ms, int present_ms)
 }
 
 /* while animating: rest what is left of a frame (about 35 a second), but
- * always a little, so the camera's own tasks get to run */
+ * always a little, so the camera's own tasks get to run. 1 is the least: the
+ * frame is late already, and the camera spares it that rest most times
+ * (fos_port_sleep in filmroll.c) */
 #define FRAME_PERIOD 28
 static int frame_rest(int frame_start)
 {
@@ -790,6 +826,7 @@ void fos_ui_run(int open)
     int opened = 0;
     memset(&stat, 0, sizeof(stat));
     stat_since = frame_end = 0;
+    labels_counted();           /* those painted for the first screen: open_ms has their time */
     while (!quit)
     {
         int now = fos_port_ms();
@@ -846,6 +883,7 @@ void fos_ui_run(int open)
 
         int in_tr = tr_len && tr_t < tr_len;
         int t_draw = fos_port_ms();
+        int painted_first = ui_paint_ms;    /* labels painted before the drawing: the screen entered */
         if (enter_t < ENTER_LEN || leaving)
         {
             /* the shutter: closes over LiveView, opens on us (and the
@@ -921,11 +959,14 @@ void fos_ui_run(int open)
             dmg_y0 = FOS_H; dmg_y1 = 0;
             go_shown = 1;
         }
+        /* the labels painted this time round are counted whether the frame is or not (the shelf
+         * paints the next ones while it rests) */
+        int painted_drawing = ui_paint_ms - painted_first, painted = labels_counted();
         if (moving || in_tr)
-            frame_stats(t_present - t_draw, fos_port_ms() - t_present);
+            frame_stats(t_present - t_draw - painted_drawing, painted, fos_port_ms() - t_present);
         fos_port_sleep(moving || in_tr ? frame_rest(now) : 40);
     }
-    if (stat.frames || stat.open_ms) fos_port_stat(&stat);     /* the last part second */
+    if (stat.frames || stat.open_ms || stat.labels) fos_port_stat(&stat);     /* the last part second */
     if (screen == SCR_SHELF) shelf_leave();
     if (screen == SCR_DEVELOP) develop_leave();
     if (screen == SCR_PRINTS) prints_leave();
