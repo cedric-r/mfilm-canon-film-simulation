@@ -18,6 +18,15 @@ case "${1:-}" in
 esac
 make -s "out/sim$san" "out/devtest$san" out/mkcr2 out/supplytest
 sim=./out/sim$san devtest=./out/devtest$san
+# The fork's Settings menu carries one row more than upstream's between Film mode and Film ISO,
+# its "Push/pull", so a scene that counts its way down that list needs one step more.  The scene
+# is upstream's, read as it is, and the step is added here rather than in a copy kept beside it,
+# so upstream's own file stays the one that is read and a change to it arrives whole.
+#   fork_steps <scene> <out> <the line the step goes before> <its time>
+fork_steps()
+{
+    sed "0,/^$3\$/s//$4 down\n$3/" "scenes/$1" > "$2"
+}
 # what the sanitizers say: a report's first line, the summary at its end, or that they broke down
 san_report='runtime error: |(ERROR|SUMMARY): [A-Za-z]+Sanitizer|Sanitizer:? (CHECK failed|has encountered a fatal error)'
 # and what a program they stop ends with: not their usual 1, devtest's for a frame it can't develop
@@ -607,13 +616,14 @@ rm -f "$fav"
 # off and on again.  Where it can't (the simulator without FOS_FLASH), the item isn't there, and the
 # scenes that count their way down the list (lens_wrap and the others here) find what they did before.
 flog=out/cardtest-flash.log
-FOS_FLASH=1 FOS_CARD=out/cardp/ "$sim" scenes/flash.txt - > "$flog" 2>&1
+fork_steps flash.txt out/flash-fork.txt '3300 set' 2500
+FOS_FLASH=1 FOS_CARD=out/cardp/ "$sim" out/flash-fork.txt - > "$flog" 2>&1
 if [ "$(grep -oE 'flash firing (on|off)' "$flog" | tr '\n' ' ')" = "flash firing off flash firing on " ]; then
     echo "ok    Flash: the Settings item turns Canon's Flash firing off and on"
 else
     echo "FAIL  Flash: the Settings item did not set Canon's Flash firing"; grep -E 'flash' "$flog" || true; fail=1
 fi
-FOS_CARD=out/cardp/ "$sim" scenes/flash.txt - > "$flog" 2>&1
+FOS_CARD=out/cardp/ "$sim" out/flash-fork.txt - > "$flog" 2>&1
 if ! grep -qF "flash firing" "$flog"; then
     echo "ok    Flash: no item where Magic Lantern can't set it"
 else
@@ -628,11 +638,7 @@ rm -f "$flog"
 # 6 f/1.6, 10 f/2.8, 28 f/22): Aperture 10 to 28 and round to 6; Widest 7 to 28 with the Aperture
 # along, round to 0; then Right at f/22, Left, SET to f/22 and round to 0, Left at 0.
 lens=out/cardtest-lens.log
-# The fork's Settings menu carries one row more than upstream's between Film mode and Film ISO,
-# its "Push/pull", so the Manual lens page sits one step further down. This is upstream's scene
-# with that one step, built here from upstream's file rather than kept beside it, so upstream's
-# copy stays the one that is read (the check is upstream's #269, the extra row is the fork's).
-sed '0,/^2900 set$/s//2700 down\n2900 set/' scenes/lens_wrap.txt > out/lens_wrap-fork.txt
+fork_steps lens_wrap.txt out/lens_wrap-fork.txt '2900 set' 2700
 FOS_CARD=out/cardp/ "$sim" out/lens_wrap-fork.txt - > "$lens" 2>&1
 want=
 for a in $(seq 11 28) 6; do want+="$a 6,"; done
