@@ -178,6 +178,10 @@ asks, and remembers) or in *Settings → Print size*:
 - **Push and pull:** `Settings > Push/pull` rates the film above or below its box speed, a stop at a time. The camera
   shoots at the rated speed and the darkroom develops the roll as it was rated: the shadows close a little, the
   grain rises, and each stop of push costs a stop of highlight headroom.
+- **End of roll:** when the roll's last exposure goes off, a red band flashes across the picture (in every
+  viewfinder and on the plate) for six seconds, and the camera's End of roll page opens as upstream's does.
+  A frame taken past the end is written to the card but is not on the roll: the band flashes again over it,
+  reading *NOT ON THE ROLL*, and that frame is not developed.
 
 **Ultra is this fork's own.** It was put to the upstream project as a third film mode and closed there as
 out of scope: M-Film is there to make shooting film easy, not to reproduce the limits of a film camera, and

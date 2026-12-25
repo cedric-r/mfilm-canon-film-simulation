@@ -20,6 +20,8 @@ const char *fos_port_card() { return ""; }
 void *fos_port_open(const char *path, int write) { return NULL; }
 int fos_port_read(void *f, void *buf, int size) { return 0; }
 int fos_port_seek(void *f, int offset) { return -1; }
+int fos_port_write(void *f, const void *buf, int size) { return size; }
+void fos_port_log(const char *msg) { (void) msg; }
 void fos_port_close(void *f) { }
 
 static uint8_t ov[480 * 960];
@@ -31,6 +33,12 @@ int main(int argc, char **argv)
     struct fos_hud h = { 1, 1, 1, 13, 6, 15, "125", 12, 36, 0, 1, 1, "PORTRA 400" };
     if (argc > 1 && argv[1][0] == '0') { h.lit = 0; h.need_wind = 1; }
     if (argc > 1 && argv[1][0] == 'e') { h.finished = 1; strcpy(h.shutter, "0.5\""); h.want = 30; }
+    if (argc > 1 && (argv[1][0] == 'w' || !strncmp(argv[1], "pw", 2)))
+    {
+        const char *a = argv[1] + (argv[1][0] == 'w' ? 1 : 2);
+        h.finished = 1;
+        h.warn = *a == '2' ? 2 : 1;
+    }
     h.iso = 400;
     h.style = getenv("HUD_STYLE") ? atoi(getenv("HUD_STYLE")) : 0;
     h.batt = getenv("HUD_BATT") ? atoi(getenv("HUD_BATT")) : 82;
