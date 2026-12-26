@@ -2613,6 +2613,8 @@ static int ui_key(struct event *event, int key)
         case MODULE_KEY_PRESS_FULLSHUTTER:
         case MODULE_KEY_REC:
             ui_abort = 1;               /* back to the camera, ready to shoot */
+            /* a finished roll that is locked takes the press too, so leaving draws no frame */
+            if (lock_end && ROLL_FINISHED && key == MODULE_KEY_PRESS_FULLSHUTTER) return 0;
             return 1;
         case MODULE_KEY_UNPRESS_HALFSHUTTER:
         case MODULE_KEY_UNPRESS_FULLSHUTTER:
@@ -2704,16 +2706,6 @@ static unsigned int lv_key(unsigned int key)
         }
     }
 
-    if (shutter_locked && key == MODULE_KEY_PRESS_FULLSHUTTER)
-    {
-        /* nothing will happen: say why again (SET still opens the finished roll's page) */
-        end_warn_until = get_ms_clock() + 3000;
-        end_warn_kind = 1;
-        hud_dirty = 1;
-        beep();
-        return 0;
-    }
-
     if (ROLL_FINISHED)
     {
         if (key == MODULE_KEY_PRESS_SET)
@@ -2770,6 +2762,18 @@ int handle_filmroll_keys(struct event *event)
 
     if (!key)
         return 1;
+
+    /* The shutter locked at the end of a roll (Settings > Lock shutter at roll end): the press
+     * stops here, before Canon's gui_main_task sees it, so no frame is taken - on LiveView or on
+     * the plate. 0 from this hook means handled: gui.c does not pass the event on. */
+    if (shutter_locked && key == MODULE_KEY_PRESS_FULLSHUTTER)
+    {
+        end_warn_until = get_ms_clock() + 3000;     /* say why again */
+        end_warn_kind = 1;
+        hud_dirty = 1;
+        beep();
+        return 0;
+    }
 
     /* newer firmware may group several wheel clicks into one event */
     int count = 1;
@@ -2894,22 +2898,16 @@ static void startup_task()
  * in the camera the ISO goes back to the film's whenever it is turned, a second after, between
  * pictures and not on a half-press; Canon's Auto ISO too. Free leaves it to the hand, as before. */
 /* The shutter locked at the end of a roll, so a frame can't be taken past it: Settings > Lock
- * shutter at roll end. UILOCK_SHUTTER is Magic Lantern's own shutter lock (gui_uilock, which
- * exmem.c holds while it has the camera's memory); any other lock ML has is left as it is. It is
- * only held while the camera is on its shooting screen and the film OS's own screens are down, so
+ * shutter at roll end. The block is in handle_filmroll_keys: returning 0 there stops the key
+ * before Canon's gui_main_task sees it (gui.c: "return 0 if you want to block this event").
+ * gui_uilock with UILOCK_SHUTTER was tried first and the 6D ignores it - the shutter still fired.
+ * Held only while the camera is on its shooting screen and the film OS's own screens are down, so
  * Canon's menus and the film OS's keys are never locked. */
-static void shutter_lock_set(int want)
-{
-    if (want == shutter_locked) return;
-    if (want) gui_uilock(icu_uilock | UILOCK_SHUTTER);
-    else gui_uilock(icu_uilock & ~UILOCK_SHUTTER);
-    shutter_locked = want;
-    dbg("shutter lock: %s", want ? "on" : "off");
-}
-
 static void shutter_lock_step()
 {
-    shutter_lock_set(lock_end && ROLL_FINISHED && !ui_running && shooting_screen());
+    int want = lock_end && ROLL_FINISHED && !ui_running && shooting_screen();
+    if (want != shutter_locked) dbg("shutter lock: %s", want ? "on" : "off");
+    shutter_locked = want;
 }
 
 static void iso_lock_step()
