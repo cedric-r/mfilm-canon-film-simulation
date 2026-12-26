@@ -2780,7 +2780,13 @@ int handle_filmroll_keys(struct event *event)
     /* The shutter locked at the end of a roll (Settings > Lock shutter at roll end): the shutter's
      * keys are taken here, before Canon's gui_main_task sees them (gui.c: 0 means handled, the event
      * is not passed on). The half press is the one these Canons send as an event; the full press is
-     * taken too where a body sends it. */
+     * taken too where a body sends it. The camera's log showed both 0x50 and 0x52 arriving, being
+     * taken, and the frame still written 50 ms after the full press, so the release does not run
+     * from the shutter's own event. The one event left that Canon's gui task handles is
+     * GMT_GUICMD_PRESS_BUTTON_SOMETHING (0x54), sent before every button's own code: taken too, in
+     * case the release starts there. */
+    if (end_locked() && event->param == GMT_GUICMD_PRESS_BUTTON_SOMETHING)
+        return 0;
     if (end_locked() && (key == MODULE_KEY_PRESS_HALFSHUTTER || key == MODULE_KEY_UNPRESS_HALFSHUTTER ||
                          key == MODULE_KEY_PRESS_FULLSHUTTER || key == MODULE_KEY_UNPRESS_FULLSHUTTER))
     {
