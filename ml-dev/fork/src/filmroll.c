@@ -90,7 +90,6 @@ static CONFIG_INT("filmroll.bootanim",  boot_anim,        1);
 static CONFIG_INT("filmroll.debug",     debug_log,        1);
 static CONFIG_INT("filmroll.mode",      film_mode,        0);   /* 0 Basic, 1 Realistic, 2 Ultra (FS_MODE) */
 static CONFIG_INT("filmroll.push",      film_push,        2);   /* the roll's push or pull: 0 is -2 stops, 2 is none, 4 is +2 */
-static CONFIG_INT("filmroll.lockend",   lock_end,         0);   /* 1: the shutter is locked at the end of a roll */
 static CONFIG_INT("filmroll.lens_wide", lens_widest,      6);   /* index into fos_fstops: f/1.8 */
 static CONFIG_INT("filmroll.fstop",     manual_fstop,     6);
 static CONFIG_INT("filmroll.ap_keys",   aperture_keys,    0);   /* 0 wheel in Av, 1 up/down, 2 menu only */
@@ -347,16 +346,6 @@ static int film_movie_mode()
 static int shooting_screen()
 {
     return fos_shooting_screen(FOS_LV_ONLY, lv, display_idle(), film_movie_mode());
-}
-
-/* Settings > Lock shutter at roll end: a finished roll's shutter is locked while the option is on
- * and the camera is not recording video. The block is in the key hook (handle_filmroll_keys and the
- * film OS's own screens): 0 there means handled and gui.c does not pass the event on. Canon's own
- * control lock (gui_uilock) was tried and is out: held, it froze the whole camera, the film OS's
- * own keys included. */
-static int end_locked()
-{
-    return lock_end && ROLL_FINISHED && !film_movie_mode();
 }
 
 /* Canon's screen is held while the HUD or the plate is up (hud_step), so
@@ -1881,7 +1870,6 @@ static int *setting_var(int s)
         case FS_DEBUG:      return &debug_log;
         case FS_MODE:       return &film_mode;
         case FS_PUSH:       return &film_push;
-        case FS_LOCK_END:   return &lock_end;
         case FS_FILM:       return &film_sel;
         case FS_EXP:        return &exp_sel;
         case FS_SCR_STD:    return &scr_std;
@@ -2622,9 +2610,6 @@ static int ui_key(struct event *event, int key)
         case MODULE_KEY_PRESS_FULLSHUTTER:
         case MODULE_KEY_REC:
             ui_abort = 1;               /* back to the camera, ready to shoot */
-            /* the finished roll's shutter lock takes the press here too, so leaving draws no frame */
-            if (end_locked() && (key == MODULE_KEY_PRESS_HALFSHUTTER || key == MODULE_KEY_PRESS_FULLSHUTTER))
-                return 0;
             return 1;
         case MODULE_KEY_UNPRESS_HALFSHUTTER:
         case MODULE_KEY_UNPRESS_FULLSHUTTER:
@@ -2748,10 +2733,6 @@ int handle_filmroll_keys(struct event *event)
     retract_event(event);
 #endif
     int key = module_translate_key(event->param, MODULE_KEY_PORTABLE);
-    /* what a shutter press sends on this body is not known for sure (only the half press has a name
-     * in Magic Lantern's key tables); log every event that arrives while the end is locked */
-    if (end_locked() && event->param != GMT_OLC_INFO_CHANGED)
-        dbg("key: param %x key %d%s", event->param, key, ui_running ? " (film os)" : "");
     if (key && key != MODULE_KEY_PRESS_HALFSHUTTER && key != MODULE_KEY_UNPRESS_HALFSHUTTER &&
         key != MODULE_KEY_PRESS_FULLSHUTTER && key != MODULE_KEY_UNPRESS_FULLSHUTTER)
     {
@@ -2776,29 +2757,6 @@ int handle_filmroll_keys(struct event *event)
 
     if (!key)
         return 1;
-
-    /* The shutter locked at the end of a roll (Settings > Lock shutter at roll end): the shutter's
-     * keys are taken here, before Canon's gui_main_task sees them (gui.c: 0 means handled, the event
-     * is not passed on). The half press is the one these Canons send as an event; the full press is
-     * taken too where a body sends it. The camera's log showed both 0x50 and 0x52 arriving, being
-     * taken, and the frame still written 50 ms after the full press, so the release does not run
-     * from the shutter's own event. The one event left that Canon's gui task handles is
-     * GMT_GUICMD_PRESS_BUTTON_SOMETHING (0x54), sent before every button's own code: taken too, in
-     * case the release starts there. */
-    if (end_locked() && event->param == GMT_GUICMD_PRESS_BUTTON_SOMETHING)
-        return 0;
-    if (end_locked() && (key == MODULE_KEY_PRESS_HALFSHUTTER || key == MODULE_KEY_UNPRESS_HALFSHUTTER ||
-                         key == MODULE_KEY_PRESS_FULLSHUTTER || key == MODULE_KEY_UNPRESS_FULLSHUTTER))
-    {
-        if (key == MODULE_KEY_PRESS_HALFSHUTTER || key == MODULE_KEY_PRESS_FULLSHUTTER)
-        {
-            end_warn_until = get_ms_clock() + 3000;     /* say why again */
-            end_warn_kind = 1;
-            hud_dirty = 1;
-            beep();
-        }
-        return 0;
-    }
 
     /* newer firmware may group several wheel clicks into one event */
     int count = 1;

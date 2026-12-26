@@ -393,7 +393,6 @@ static const struct item settings_items[] =
     { N_("Flash"), IT_TOGGLE, FS_FLASH, 0, 0, N_("On: a flash that is raised, or on the hot shoe, fires. Off: it never does.") },
     { N_("Manual lens"), IT_PAGE, PAGE_LENS, 0, 0, N_("The aperture of an adapted lens, which the camera can't read.") },
     { N_("Advanced"), IT_PAGE, PAGE_ADVANCED, 0, 0, N_("LEDs, wind lever, start up, screen colour, the debug log.") },
-    { "Lock shutter at roll end", IT_TOGGLE, FS_LOCK_END, 0, 0, "A finished roll locks the shutter until it is rewound or a new roll is loaded." },
     { N_("Canon menu"), IT_ACTION, FA_CANON_MENU, 0, 0, N_("Leave and open the camera's own menu (format card, RAW...).") },
     { N_("About"), IT_INFO, -2, 0, 0, N_(FOS_NAME " by HNGSeries " T_DOT " Barlow typeface by Jeremy Tribby (SIL OFL)") },
     { N_("Support " FOS_NAME), IT_INFO, -3, 0, 0, N_("Scan the code with your phone to buy the developer a coffee.") },
