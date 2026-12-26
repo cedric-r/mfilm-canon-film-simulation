@@ -89,6 +89,7 @@ static CONFIG_INT("filmroll.bootanim",  boot_anim,        1);
 static CONFIG_INT("filmroll.debug",     debug_log,        1);
 static CONFIG_INT("filmroll.mode",      film_mode,        0);   /* 0 Basic, 1 Realistic, 2 Ultra (FS_MODE) */
 static CONFIG_INT("filmroll.push",      film_push,        2);   /* the roll's push or pull: 0 is -2 stops, 2 is none, 4 is +2 */
+static CONFIG_INT("filmroll.lockend",   lock_end,         0);   /* 1: the shutter is locked at the end of a roll */
 static CONFIG_INT("filmroll.lens_wide", lens_widest,      6);   /* index into fos_fstops: f/1.8 */
 static CONFIG_INT("filmroll.fstop",     manual_fstop,     6);
 static CONFIG_INT("filmroll.ap_keys",   aperture_keys,    0);   /* 0 wheel in Av, 1 up/down, 2 menu only */
@@ -123,6 +124,7 @@ static CONFIG_INT("filmroll.needwind",  need_wind,        0);
 static char log_path[64];
 
 static volatile int leds_until = 0;     /* keep LEDs lit until this ms clock */
+static int shutter_locked = 0;          /* the shutter held locked at the end of a roll */
 static volatile int end_warn_until = 0; /* the end-of-roll band stays up until this ms clock */
 static volatile int end_warn_kind = 0;  /* 1 the last frame was just taken, 2 a frame past the end */
 static volatile int hud_dirty = 1;
@@ -1705,6 +1707,7 @@ static int *setting_var(int s)
         case FS_DEBUG:      return &debug_log;
         case FS_MODE:       return &film_mode;
         case FS_PUSH:       return &film_push;
+        case FS_LOCK_END:   return &lock_end;
         case FS_FILM:       return &film_sel;
         case FS_EXP:        return &exp_sel;
         case FS_SCR_STD:    return &scr_std;
@@ -2484,6 +2487,16 @@ static unsigned int lv_key(unsigned int key)
         }
     }
 
+    if (shutter_locked && key == MODULE_KEY_PRESS_FULLSHUTTER)
+    {
+        /* nothing will happen: say why again (SET still opens the finished roll's page) */
+        end_warn_until = get_ms_clock() + 3000;
+        end_warn_kind = 1;
+        hud_dirty = 1;
+        beep();
+        return 0;
+    }
+
     if (ROLL_FINISHED)
     {
         if (key == MODULE_KEY_PRESS_SET)
@@ -2663,6 +2676,25 @@ static void startup_task()
 /* Film ISO: Locked (FS_ISO_LOCK), as M-Film for Sony has it. A film has one speed, so while a roll is
  * in the camera the ISO goes back to the film's whenever it is turned, a second after, between
  * pictures and not on a half-press; Canon's Auto ISO too. Free leaves it to the hand, as before. */
+/* The shutter locked at the end of a roll, so a frame can't be taken past it: Settings > Lock
+ * shutter at roll end. UILOCK_SHUTTER is Magic Lantern's own shutter lock (gui_uilock, which
+ * exmem.c holds while it has the camera's memory); any other lock ML has is left as it is. It is
+ * only held while the camera is on its shooting screen and the film OS's own screens are down, so
+ * Canon's menus and the film OS's keys are never locked. */
+static void shutter_lock_set(int want)
+{
+    if (want == shutter_locked) return;
+    if (want) gui_uilock(icu_uilock | UILOCK_SHUTTER);
+    else gui_uilock(icu_uilock & ~UILOCK_SHUTTER);
+    shutter_locked = want;
+    dbg("shutter lock: %s", want ? "on" : "off");
+}
+
+static void shutter_lock_step()
+{
+    shutter_lock_set(lock_end && ROLL_FINISHED && !ui_running && shooting_screen());
+}
+
 static void iso_lock_step()
 {
 #ifdef CONFIG_PROP_REQUEST_CHANGE
@@ -2734,6 +2766,7 @@ static void filmroll_task()
             expsim_step();
             flash_step();
             iso_lock_step();
+            shutter_lock_step();
             af_method_log();
         }
 #if !FOS_LV_ONLY

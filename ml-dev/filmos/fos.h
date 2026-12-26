@@ -145,6 +145,8 @@ enum
     FS_CAF,             /* read only: 1 while Canon's Continuous AF can move the lens (LiveView, the lens on AF,
                            Continuous AF on in Canon's menu); with no picture to focus on, as while a roll
                            develops, the lens hunts (#295) */
+    FS_LOCK_END,        /* 1: the shutter is locked once the roll is finished, until it is rewound or a
+                           new roll is loaded (the fork's option: lock_end in filmroll.c) */
     FS_COUNT
 };
 #define FOS_SCR_STEPS 6

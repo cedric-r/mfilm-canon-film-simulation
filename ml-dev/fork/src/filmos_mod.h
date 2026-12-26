@@ -18,6 +18,7 @@ MODULE_CONFIGS_START()
     MODULE_CONFIG(debug_log)
     MODULE_CONFIG(film_mode)
     MODULE_CONFIG(film_push)
+    MODULE_CONFIG(lock_end)
     MODULE_CONFIG(lens_widest)
     MODULE_CONFIG(manual_fstop)
     MODULE_CONFIG(aperture_keys)
@@ -109,6 +110,7 @@ static unsigned int filmos_init()
 
 static unsigned int filmos_deinit()
 {
+    shutter_lock_set(0);            /* never leave the camera's shutter locked */
     return 0;
 }
 
