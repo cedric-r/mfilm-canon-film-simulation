@@ -126,6 +126,8 @@ static char log_path[64];
 
 static volatile int leds_until = 0;     /* keep LEDs lit until this ms clock */
 static int shutter_locked = 0;          /* the shutter held locked at the end of a roll */
+static int lock_refused = 0;            /* the camera would not take it: leave it until the state changes */
+static int lock_log_ms = 0;
 static volatile int end_warn_until = 0; /* the end-of-roll band stays up until this ms clock */
 static volatile int end_warn_kind = 0;  /* 1 the last frame was just taken, 2 a frame past the end */
 static volatile int hud_dirty = 1;
@@ -2763,15 +2765,18 @@ int handle_filmroll_keys(struct event *event)
     if (!key)
         return 1;
 
-    /* The shutter locked at the end of a roll (Settings > Lock shutter at roll end): the press
-     * stops here, before Canon's gui_main_task sees it, so no frame is taken - on LiveView or on
-     * the plate. 0 from this hook means handled: gui.c does not pass the event on. */
-    if (shutter_locked && key == MODULE_KEY_PRESS_FULLSHUTTER)
+    /* The shutter locked at the end of a roll (Settings > Lock shutter at roll end). The lock is
+     * Canon's own, held in shutter_lock_step; these Canons send only the half press as a key event
+     * (the full shutter code is a placeholder in Magic Lantern's key tables), so the half press is
+     * where the band is flashed again, and any shutter key that does come this way is taken here,
+     * before Canon's gui_main_task sees it (gui.c: 0 means handled, the event is not passed on). */
+    if (shutter_locked && (key == MODULE_KEY_PRESS_HALFSHUTTER || key == MODULE_KEY_PRESS_FULLSHUTTER))
     {
         end_warn_until = get_ms_clock() + 3000;     /* say why again */
         end_warn_kind = 1;
         hud_dirty = 1;
         beep();
+        dbg("key: shutter while the roll's end is locked");
         return 0;
     }
 
@@ -2898,16 +2903,40 @@ static void startup_task()
  * in the camera the ISO goes back to the film's whenever it is turned, a second after, between
  * pictures and not on a half-press; Canon's Auto ISO too. Free leaves it to the hand, as before. */
 /* The shutter locked at the end of a roll, so a frame can't be taken past it: Settings > Lock
- * shutter at roll end. The block is in handle_filmroll_keys: returning 0 there stops the key
- * before Canon's gui_main_task sees it (gui.c: "return 0 if you want to block this event").
- * gui_uilock with UILOCK_SHUTTER was tried first and the 6D ignores it - the shutter still fired.
- * Held only while the camera is on its shooting screen and the film OS's own screens are down, so
- * Canon's menus and the film OS's keys are never locked. */
+ * shutter at roll end. Canon's own control lock, through Magic Lantern's gui_uilock: the call
+ * crop_rec and mlv_lite make on every body that has it, and UILOCK_EVERYTHING_EXCEPT_POWEROFF_AND_
+ * MODEDIAL rather than UILOCK_SHUTTER alone, which the 6D let a frame through with the shutter bit
+ * set. Power and the mode dial stay free, so the camera can still be switched off.
+ *
+ * The lock is not ours alone: the film OS's own screen changes clear it (mlv_lite has the same
+ * note, "PauseLiveView breaks UI locks"), so the state is read back from icu_uilock every 100 ms
+ * and asked for again whenever it is missing. Held on the shooting screen and on the film OS's
+ * own screens - including the End of roll page, whose press used to draw a frame - and let go on
+ * Canon's menus and playback. A refusal is logged once and not asked again until the state
+ * changes, so a body that will not take it is not held up by the two second wait. */
 static void shutter_lock_step()
 {
-    int want = lock_end && ROLL_FINISHED && !ui_running && shooting_screen();
-    if (want != shutter_locked) dbg("shutter lock: %s", want ? "on" : "off");
+    int want = lock_end && ROLL_FINISHED && !film_movie_mode() && (ui_running || display_idle());
+    int bits = want ? UILOCK_EVERYTHING_EXCEPT_POWEROFF_AND_MODEDIAL : 0;
+    if ((icu_uilock & 0xFFFF) == bits) { shutter_locked = want; lock_refused = 0; return; }
+    if (lock_refused) return;
+    gui_uilock(bits);
     shutter_locked = want;
+    int now = get_ms_clock();
+    if (now - lock_log_ms >= 0)
+    {
+        dbg("shutter lock: %s -> icu_uilock %08x", want ? "on" : "off", icu_uilock);
+        lock_log_ms = now + 1000;
+    }
+    if ((icu_uilock & 0xFFFF) != bits)
+        lock_refused = 1;               /* not taken: say so once, then leave it */
+}
+
+static void shutter_lock_release()
+{
+    if (icu_uilock & 0xFFFF) gui_uilock(UILOCK_NONE);
+    shutter_locked = 0;
+    lock_refused = 0;
 }
 
 static void iso_lock_step()

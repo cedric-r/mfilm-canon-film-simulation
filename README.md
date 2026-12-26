@@ -184,9 +184,9 @@ asks, and remembers) or in *Settings → Print size*:
   reading *NOT ON THE ROLL*, and that frame is not developed.
 
 - **Lock shutter at roll end:** `Settings > Lock shutter at roll end` (off by default). With it on, once the roll's
-  last frame is taken the shutter does nothing until the roll is rewound or a new roll is loaded, so no frame can
-  go past the end: the press is taken before Canon sees it, so the camera neither fires nor writes the file. The
-  viewfinder's band says why, and SET still opens the finished roll's page.
+  last frame is taken the camera's controls are locked, so no frame can go past the end until the roll is rewound
+  or a new roll is loaded. The power switch and the mode dial stay free, Canon's menus are let go when they are on
+  the screen, and a half press flashes the end-of-roll band again. SET still opens the finished roll's page.
 
 **Ultra is this fork's own.** It was put to the upstream project as a third film mode and closed there as
 out of scope: M-Film is there to make shooting film easy, not to reproduce the limits of a film camera, and
