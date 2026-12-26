@@ -125,9 +125,6 @@ static CONFIG_INT("filmroll.needwind",  need_wind,        0);
 static char log_path[64];
 
 static volatile int leds_until = 0;     /* keep LEDs lit until this ms clock */
-static int shutter_locked = 0;          /* the shutter held locked at the end of a roll */
-static int lock_refused = 0;            /* the camera would not take it: leave it until the state changes */
-static int lock_log_ms = 0;
 static volatile int end_warn_until = 0; /* the end-of-roll band stays up until this ms clock */
 static volatile int end_warn_kind = 0;  /* 1 the last frame was just taken, 2 a frame past the end */
 static volatile int hud_dirty = 1;
@@ -350,6 +347,16 @@ static int film_movie_mode()
 static int shooting_screen()
 {
     return fos_shooting_screen(FOS_LV_ONLY, lv, display_idle(), film_movie_mode());
+}
+
+/* Settings > Lock shutter at roll end: a finished roll's shutter is locked while the option is on
+ * and the camera is not recording video. The block is in the key hook (handle_filmroll_keys and the
+ * film OS's own screens): 0 there means handled and gui.c does not pass the event on. Canon's own
+ * control lock (gui_uilock) was tried and is out: held, it froze the whole camera, the film OS's
+ * own keys included. */
+static int end_locked()
+{
+    return lock_end && ROLL_FINISHED && !film_movie_mode();
 }
 
 /* Canon's screen is held while the HUD or the plate is up (hud_step), so
@@ -2615,8 +2622,9 @@ static int ui_key(struct event *event, int key)
         case MODULE_KEY_PRESS_FULLSHUTTER:
         case MODULE_KEY_REC:
             ui_abort = 1;               /* back to the camera, ready to shoot */
-            /* a finished roll that is locked takes the press too, so leaving draws no frame */
-            if (lock_end && ROLL_FINISHED && key == MODULE_KEY_PRESS_FULLSHUTTER) return 0;
+            /* the finished roll's shutter lock takes the press here too, so leaving draws no frame */
+            if (end_locked() && (key == MODULE_KEY_PRESS_HALFSHUTTER || key == MODULE_KEY_PRESS_FULLSHUTTER))
+                return 0;
             return 1;
         case MODULE_KEY_UNPRESS_HALFSHUTTER:
         case MODULE_KEY_UNPRESS_FULLSHUTTER:
@@ -2740,6 +2748,10 @@ int handle_filmroll_keys(struct event *event)
     retract_event(event);
 #endif
     int key = module_translate_key(event->param, MODULE_KEY_PORTABLE);
+    /* what a shutter press sends on this body is not known for sure (only the half press has a name
+     * in Magic Lantern's key tables); log every event that arrives while the end is locked */
+    if (end_locked() && event->param != GMT_OLC_INFO_CHANGED)
+        dbg("key: param %x key %d%s", event->param, key, ui_running ? " (film os)" : "");
     if (key && key != MODULE_KEY_PRESS_HALFSHUTTER && key != MODULE_KEY_UNPRESS_HALFSHUTTER &&
         key != MODULE_KEY_PRESS_FULLSHUTTER && key != MODULE_KEY_UNPRESS_FULLSHUTTER)
     {
@@ -2765,18 +2777,20 @@ int handle_filmroll_keys(struct event *event)
     if (!key)
         return 1;
 
-    /* The shutter locked at the end of a roll (Settings > Lock shutter at roll end). The lock is
-     * Canon's own, held in shutter_lock_step; these Canons send only the half press as a key event
-     * (the full shutter code is a placeholder in Magic Lantern's key tables), so the half press is
-     * where the band is flashed again, and any shutter key that does come this way is taken here,
-     * before Canon's gui_main_task sees it (gui.c: 0 means handled, the event is not passed on). */
-    if (shutter_locked && (key == MODULE_KEY_PRESS_HALFSHUTTER || key == MODULE_KEY_PRESS_FULLSHUTTER))
+    /* The shutter locked at the end of a roll (Settings > Lock shutter at roll end): the shutter's
+     * keys are taken here, before Canon's gui_main_task sees them (gui.c: 0 means handled, the event
+     * is not passed on). The half press is the one these Canons send as an event; the full press is
+     * taken too where a body sends it. */
+    if (end_locked() && (key == MODULE_KEY_PRESS_HALFSHUTTER || key == MODULE_KEY_UNPRESS_HALFSHUTTER ||
+                         key == MODULE_KEY_PRESS_FULLSHUTTER || key == MODULE_KEY_UNPRESS_FULLSHUTTER))
     {
-        end_warn_until = get_ms_clock() + 3000;     /* say why again */
-        end_warn_kind = 1;
-        hud_dirty = 1;
-        beep();
-        dbg("key: shutter while the roll's end is locked");
+        if (key == MODULE_KEY_PRESS_HALFSHUTTER || key == MODULE_KEY_PRESS_FULLSHUTTER)
+        {
+            end_warn_until = get_ms_clock() + 3000;     /* say why again */
+            end_warn_kind = 1;
+            hud_dirty = 1;
+            beep();
+        }
         return 0;
     }
 
@@ -2902,43 +2916,6 @@ static void startup_task()
 /* Film ISO: Locked (FS_ISO_LOCK), as M-Film for Sony has it. A film has one speed, so while a roll is
  * in the camera the ISO goes back to the film's whenever it is turned, a second after, between
  * pictures and not on a half-press; Canon's Auto ISO too. Free leaves it to the hand, as before. */
-/* The shutter locked at the end of a roll, so a frame can't be taken past it: Settings > Lock
- * shutter at roll end. Canon's own control lock, through Magic Lantern's gui_uilock: the call
- * crop_rec and mlv_lite make on every body that has it, and UILOCK_EVERYTHING_EXCEPT_POWEROFF_AND_
- * MODEDIAL rather than UILOCK_SHUTTER alone, which the 6D let a frame through with the shutter bit
- * set. Power and the mode dial stay free, so the camera can still be switched off.
- *
- * The lock is not ours alone: the film OS's own screen changes clear it (mlv_lite has the same
- * note, "PauseLiveView breaks UI locks"), so the state is read back from icu_uilock every 100 ms
- * and asked for again whenever it is missing. Held on the shooting screen and on the film OS's
- * own screens - including the End of roll page, whose press used to draw a frame - and let go on
- * Canon's menus and playback. A refusal is logged once and not asked again until the state
- * changes, so a body that will not take it is not held up by the two second wait. */
-static void shutter_lock_step()
-{
-    int want = lock_end && ROLL_FINISHED && !film_movie_mode() && (ui_running || display_idle());
-    int bits = want ? UILOCK_EVERYTHING_EXCEPT_POWEROFF_AND_MODEDIAL : 0;
-    if ((icu_uilock & 0xFFFF) == bits) { shutter_locked = want; lock_refused = 0; return; }
-    if (lock_refused) return;
-    gui_uilock(bits);
-    shutter_locked = want;
-    int now = get_ms_clock();
-    if (now - lock_log_ms >= 0)
-    {
-        dbg("shutter lock: %s -> icu_uilock %08x", want ? "on" : "off", icu_uilock);
-        lock_log_ms = now + 1000;
-    }
-    if ((icu_uilock & 0xFFFF) != bits)
-        lock_refused = 1;               /* not taken: say so once, then leave it */
-}
-
-static void shutter_lock_release()
-{
-    if (icu_uilock & 0xFFFF) gui_uilock(UILOCK_NONE);
-    shutter_locked = 0;
-    lock_refused = 0;
-}
-
 static void iso_lock_step()
 {
 #ifdef CONFIG_PROP_REQUEST_CHANGE
@@ -3010,7 +2987,6 @@ static void filmroll_task()
             expsim_step();
             flash_step();
             iso_lock_step();
-            shutter_lock_step();
             af_method_log();
         }
 #if !FOS_LV_ONLY

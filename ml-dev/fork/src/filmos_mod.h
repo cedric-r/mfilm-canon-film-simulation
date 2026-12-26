@@ -110,7 +110,6 @@ static unsigned int filmos_init()
 
 static unsigned int filmos_deinit()
 {
-    shutter_lock_release();         /* never leave the camera's controls locked */
     return 0;
 }
 
