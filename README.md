@@ -7,7 +7,7 @@
 **Your Canon, shot like film.**
 
 A film camera's interface for Canon cameras that run Magic Lantern.<br>
-Load a roll from a shelf of 79 film stocks, shoot without looking at the screen, then develop the roll: in the camera, or on your computer with **Darkrooms**.<br>
+Load a roll from a shelf of 79 film stocks, shoot without looking at the screen, then develop the roll: in the camera, or on your computer with **filmlab**.<br>
 The camera side is free and open, for everyone.
 
 [![Download](https://img.shields.io/badge/Download-eca834?style=for-the-badge)](../../releases/latest)
@@ -21,7 +21,7 @@ The camera side is free and open, for everyone.
 [![Threads](https://img.shields.io/badge/Threads-%40mfilm.official-3b352f?logo=threads&logoColor=white)](https://www.threads.com/@mfilm.official)
 [![X](https://img.shields.io/badge/X-%40mfilm__official-3b352f?logo=x&logoColor=white)](https://x.com/mfilm_official)
 
-**English** · [ภาษาไทย](README.th.md) · [Films](#79-films) · [Cameras](#cameras) · [Darkrooms](#develop-on-your-computer-darkrooms) · [FAQ](#faq) · [Take it further](PORTING.md)
+**English** · [ภาษาไทย](README.th.md) · [Films](#79-films) · [Cameras](#cameras) · [filmlab](#develop-on-your-computer-filmlab) · [FAQ](#faq) · [Take it further](PORTING.md)
 
 <br>
 
@@ -155,7 +155,7 @@ asks, and remembers) or in *Settings → Print size*:
   (2 MB and 4.5 MB a frame).
 - A camera without the memory for the size you asked makes the next one down, and says so.
 - To make a roll's prints bigger later: *Delete → Prints only* on the Darkroom page, then develop it again.
-  Your RAWs stay on the card, so **[Darkrooms](#develop-on-your-computer-darkrooms)** can also develop
+  Your RAWs stay on the card, so **[filmlab](#develop-on-your-computer-filmlab)** can also develop
   any roll you've shot at full size.
 
 ### Basic, Realistic or Ultra
@@ -344,70 +344,15 @@ Your settings (film, screen colour, Film mode) go back to their defaults: set th
 
 ---
 
-## Develop on your computer: Darkrooms
+## Develop on your computer: filmlab
 
-The camera develops its rolls by itself, slowly. **Darkrooms** does it on your computer, fast.
-Plug the camera in (or put its card in a reader) and open Darkrooms. It finds the camera, shows every
-roll you shot with its film, and develops them at full resolution.
+The camera develops its rolls by itself, slowly and at a smaller size. **filmlab** develops them on your
+computer, from the full RAW.
 
-<table>
-<tr>
-<td width="50%"><img src="docs/images/app-rolls.jpg" alt="Film rolls"></td>
-<td width="50%"><img src="docs/images/app-darkroom.jpg" alt="Developing a roll"></td>
-</tr>
-<tr>
-<td><b>Your rolls</b>, each with its canister and a strip of its frames. Develop whole rolls or pick single frames.</td>
-<td><b>The lights go red.</b> Prints come out of the developer and hang on the line.</td>
-</tr>
-<tr>
-<td><img src="docs/images/app-lights-on.jpg" alt="Lights on: the roll and its contact sheet"></td>
-<td><img src="docs/images/app-develop.jpg" alt="Develop settings"></td>
-</tr>
-<tr>
-<td><b>Lights on.</b> Every roll gets a contact sheet and its own folder.</td>
-<td><b>Full detail.</b> Every pixel of the RAW, JPEG with 4:4:4 colour, EXIF kept, optional date stamp.</td>
-</tr>
-</table>
+The camera's rolls and their frames stay on the card as the camera wrote them, so there is nothing to export
+first: put the card in a reader and open filmlab on it.
 
-### Free, or Full
-
-| | Free | Darkrooms Full |
-|---|---|---|
-| Rolls a day | 2, of up to 36 frames each, counted when developed (the same roll again that day doesn't count, nor does a roll that printed nothing) | as many as you like |
-| Every film, full size, EXIF, contact sheets | ✓ | ✓ |
-| *Fast*: every core at once | | ✓ |
-| Effects for each roll: halation, light leaks, grain, blur | | ✓ |
-| Export with borders, for Instagram | ✓ | ✓ |
-| Price | free, with a Google account | **US$2.99 a month** or **US$14.99 once** (checkout shows your currency), updates included |
-
-The camera's own darkroom stays free and unlimited. Darkrooms goes with your **Google account**: no key to type in or keep.
-Click the badge at the top right → *Sign in with Google*, then *Get it monthly* or *Get it for life*. After you pay,
-Darkrooms switches to Full by itself within a few seconds. One Google account works on **two computers** at a time, Free or Full
-(sign in on the other one with the same account). Cancel the monthly plan any time in the program
-(*Manage the subscription*): it stays on until the end of the month paid for.
-[Privacy](https://darkrooms-licence.suphalapruksasathit.workers.dev/privacy): your pictures never leave your computer.
-
-### Download
-
-From **[Darkrooms' own page](https://github.com/HNGSeries/Darkrooms-app/releases/latest)**, its own repository, so its
-downloads don't mix with the camera's.
-
-| Your computer | File | How to open it |
-|---|---|---|
-| **Windows 10 / 11** | `Darkrooms-windows-x64.zip` | Unzip, open the `Darkrooms` folder, run `Darkrooms.exe` (the orange icon: Windows often shows it as just `Darkrooms`, without `.exe`). |
-| **Mac with Apple silicon** (M1 and later) | `Darkrooms-macos-apple-silicon.zip` | Unzip, drag `Darkrooms.app` to Applications and open it. |
-| **Mac with Intel** | `Darkrooms-macos-intel.zip` | Same. |
-
-About 45 MB for Windows and 30 MB for a Mac.
-
-**The first time it opens.** Darkrooms isn't signed with Microsoft or Apple yet, so your computer asks first.
-**Windows:** *More info* → *Run anyway*. **Mac:** *System Settings → Privacy & Security*, scroll down, *Open Anyway*
-(macOS 14 and older: right-click the app → *Open*); if it still won't open,
-`xattr -dr com.apple.quarantine "/Applications/Darkrooms.app"`. Windows Security has called Darkrooms 0.1.1 a trojan
-(`Trojan:Win32/Bearfoos.B!ml`), a guess of its machine-learning model that has been reported to Microsoft as wrong ([#152](../../issues/152)).
-
-**It updates itself.** When a new version is out it says so at the top, shows what's new, and installs it with one
-click. Keep it somewhere you can write to (on a Mac, in Applications).
+The camera's own darkroom stays in every zip, free and unlimited.
 
 ---
 
