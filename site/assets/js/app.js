@@ -52,12 +52,12 @@ const FAMILIES = {
   },
   pshot: {
     key: 'pshot', name: 'Canon PowerShot', sys: 'CHDK', status: 'stable',
-    statusText: T('Ready on G7 X Mark II, G7 X, G16', 'G7 X Mark II, G7 X, G16 พร้อมใช้'), release: CFG.chdk.full.version,
+    statusText: T('Ready on G7 X Mark II, G7 X, G16, G15', 'G7 X Mark II, G7 X, G16, G15 พร้อมใช้'), release: CFG.chdk.full.version,
     releaseKind: T('other PowerShots: Beta', 'PowerShot รุ่นอื่นเป็น Beta'),
     repo: GH(CFG.chdk.repo), public: true,
     sim: 'pshot',
-    blurb: T('Turn the camera on, press one button, and M-Film is there, with all 79 films. The G7 X Mark II is ready, with touch and four looks; the G7 X and G16 work too, with their buttons. Seven other PowerShots have the same M-Film as a beta, for testers.',
-             'เปิดกล้อง กดปุ่มเดียวก็เข้า M-Film มีฟิล์มครบ 79 แบบ G7 X Mark II พร้อมใช้แล้ว ใช้ทัชสกรีนได้และมีหน้าตา 4 แบบ G7 X กับ G16 ก็ใช้ได้แล้วด้วยปุ่มกด ส่วน PowerShot อีก 7 รุ่นได้ M-Film ตัวเดียวกันเป็น Beta สำหรับผู้ทดสอบ'),
+    blurb: T('Turn the camera on, press one button, and M-Film is there, with all 79 films. The G7 X Mark II is ready, with touch and four looks; the G7 X, G16 and G15 work too, with their buttons. Six other PowerShots have the same M-Film as a beta, for testers.',
+             'เปิดกล้อง กดปุ่มเดียวก็เข้า M-Film มีฟิล์มครบ 79 แบบ G7 X Mark II พร้อมใช้แล้ว ใช้ทัชสกรีนได้และมีหน้าตา 4 แบบ G7 X, G16 และ G15 ก็ใช้ได้แล้วด้วยปุ่มกด ส่วน PowerShot อีก 6 รุ่นได้ M-Film ตัวเดียวกันเป็น Beta สำหรับผู้ทดสอบ'),
   },
   sony: {
     key: 'sony', name: 'Sony', sys: 'PlayMemories Camera Apps', status: 'stable',
@@ -65,8 +65,8 @@ const FAMILIES = {
     releaseKind: T('release', 'release'),
     repo: GH(CFG.sony.release) + '/releases/tag/' + CFG.sony.tag, public: true,
     sim: 'sony',
-    blurb: T(`An in-camera app for ${SONY_N} Sony bodies, with all 79 films. One-click installer for Windows and Mac. Used on a real a5000, a5100, a6000, a6500, a7 II and NEX-5R; the others are in beta.`,
-             `แอปในกล้องสำหรับ Sony ${SONY_N} รุ่น ฟิล์มครบ 79 แบบ มีโปรแกรมติดตั้งคลิกเดียวทั้ง Windows และ Mac ใช้บนกล้องจริงแล้วทั้ง a5000, a5100, a6000, a6500, a7 II และ NEX-5R ส่วนรุ่นอื่นเป็น Beta`),
+    blurb: T(`An in-camera app for ${SONY_N} Sony bodies, with all 79 films. One-click installer for Windows and Mac. Used on a real a5000, a5100, a6000, a6300, a6500, a7 II, RX100 IV, NEX-5R and HX90V; the others are in beta.`,
+             `แอปในกล้องสำหรับ Sony ${SONY_N} รุ่น ฟิล์มครบ 79 แบบ มีโปรแกรมติดตั้งคลิกเดียวทั้ง Windows และ Mac ใช้บนกล้องจริงแล้วทั้ง a5000, a5100, a6000, a6300, a6500, a7 II, RX100 IV, NEX-5R และ HX90V ส่วนรุ่นอื่นเป็น Beta`),
   },
 };
 
@@ -83,8 +83,8 @@ const PSHOT = [
   { id: 'G7X', k: 'g7x', n: 'PowerShot G7 X', file: 'G7X', full: true, ok: '1.00d', fw: '1.00b, 1.00c, 1.00d', open: 'Wi-Fi', fi2: false, looks: ['Classic', 'MLite'] },
   { id: 'G5X', k: 'g5x', n: 'PowerShot G5 X', file: 'G5X', fw: '1.00c, 1.01a, 1.01b, 1.01c, 1.01d, 1.01e, 1.10a', one: ['1.01b 1.01c', '1.01d 1.01e 1.10a'], open: 'Wi-Fi', alt: 'Wi-Fi', looks: ['Classic', 'MLite'] },
   { id: 'G16', k: 'g16', n: 'PowerShot G16', file: 'G16', full: true, ok: '1.01c', fw: '1.00h, 1.01a, 1.01b, 1.01c', open: 'S', fi2: false, looks: ['Classic', 'MLite'] },
-  { id: 'G15', k: 'g15', n: 'PowerShot G15', file: 'G15', fw: '1.00b, 1.00e', open: 'S', alt: 'S', looks: ['MLite', 'Classic'] },
-  { id: 'S110', k: 's110', n: 'PowerShot S110', file: 'S110', bad: T('On one S110, 0.1.3 opened but the develop stopped with “Not enough memory”. 0.1.4 has a fix that no real S110 has confirmed yet. The RAW files stay as they are.', '0.1.3 เปิดบน S110 เครื่องหนึ่งได้ แต่ล้างรูปแล้วขึ้น “Not enough memory” (แรมไม่พอ) ใน 0.1.4 แก้แล้ว แต่ยังไม่มีใครยืนยันบน S110 จริง ไฟล์ RAW ไม่เสียหาย'), fw: '1.01b, 1.02b, 1.03a', open: 'RING FUNC.', alt: 'Playback', looks: ['MLite', 'Classic'] },
+  { id: 'G15', k: 'g15', n: 'PowerShot G15', file: 'G15', full: true, ok: '1.00b', fw: '1.00b, 1.00e', open: 'S', alt: 'S', looks: ['MLite', 'Classic'] },
+  { id: 'S110', k: 's110', n: 'PowerShot S110', file: 'S110', bad: T('On one S110, 0.1.3 opened but the develop stopped with “Not enough memory”. Since 0.1.4 M-Film gets by with less memory, which no real S110 has confirmed yet. The RAW files stay as they are.', '0.1.3 เปิดบน S110 เครื่องหนึ่งได้ แต่ล้างรูปแล้วขึ้น “Not enough memory” (แรมไม่พอ) ตั้งแต่ 0.1.4 ใช้แรมน้อยลง แต่ยังไม่มีใครยืนยันบน S110 จริง ไฟล์ RAW ไม่เสียหาย'), fw: '1.01b, 1.02b, 1.03a', open: 'RING FUNC.', alt: 'Playback', looks: ['MLite', 'Classic'] },
   { id: 'G1X', k: 'g1x', n: 'PowerShot G1 X', file: 'G1X', fw: '1.00e, 1.00f, 1.00g, 1.01a', open: 'S', alt: 'S', looks: ['MLite', 'Classic'] },
   { id: 'SX50', k: 'sx50hs', n: 'PowerShot SX50 HS', file: 'SX50-HS', fw: '1.00b, 1.00c', open: 'S', alt: 'S', looks: ['MLite', 'Classic'] },
   { id: 'G12', k: 'g12', n: 'PowerShot G12', file: 'G12', fw: '1.00c, 1.00e, 1.00f, 1.00g', open: 'S', alt: 'S', fat16: true, looks: ['MLite', 'Classic'] },
@@ -152,7 +152,7 @@ const SONY_SIM = [
   ['ILCE-7RM2', 'a7R II', 'ILCE-7', 'a7m2', [1600, 1123], [222, 495, 691, 521]],
   ['ILCE-7SM2', 'a7S II', 'ILCE-7', 'a7m2', [1600, 1123], [222, 495, 691, 521]],
   ['DSC-RX100M3', 'RX100 III', 'DSC-RX100M3', 'rx100m3', [1600, 929], [137, 136, 942, 709]],
-  ['DSC-RX100M4', 'RX100 IV', 'DSC-RX100M3', 'rx100m3', [1600, 929], [137, 136, 942, 709]],
+  ['DSC-RX100M4', 'RX100 IV', 'DSC-RX100M4', 'rx100m3', [1600, 929], [137, 136, 942, 709]],
   ['DSC-RX100M5', 'RX100 V', 'DSC-RX100M3', 'rx100m5', [1600, 922], [147, 134, 940, 704]],
   ['DSC-RX10M2', 'RX10 II', 'DSC-RX100M3', 'rx10m2', [1600, 1061], [240, 449, 714, 534]],
   ['DSC-RX10M3', 'RX10 III', 'DSC-RX100M3', 'rx10m3', [1600, 1117], [241, 481, 712, 534]],
@@ -160,10 +160,10 @@ const SONY_SIM = [
   ['NEX-5R', 'NEX-5R', 'NEX-5R', 'nex5r', [1600, 835], [178, 204, 897, 505]],
   ['NEX-5T', 'NEX-5T', 'NEX-5T', 'nex5t', [1600, 837], [184, 211, 884, 495]],
   ['NEX-6', 'NEX-6', 'NEX-6', 'nex6', [1600, 858], [245, 326, 810, 459]],
-  ['DSC-HX60V', 'HX60V', 'DSC-HX90V', 'hx60', [1600, 963], [218, 212, 899, 656]],
+  ['DSC-HX60V', 'HX60V', 'DSC-HX60', 'hx60', [1600, 963], [218, 212, 899, 656]],
   ['DSC-HX90V', 'HX90V', 'DSC-HX90V', 'hx90', [1600, 970], [170, 152, 954, 704]],
-  ['DSC-HX400V', 'HX400V', 'DSC-HX90V', 'hx400', [1600, 1190], [167, 497, 765, 566]],
-  ['DSC-WX500', 'WX500', 'DSC-HX90V', 'wx500', [1600, 958], [169, 151, 955, 697]],
+  ['DSC-HX400V', 'HX400V', 'DSC-HX60', 'hx400', [1600, 1190], [167, 497, 765, 566]],
+  ['DSC-WX500', 'WX500', 'DSC-HX60', 'wx500', [1600, 958], [169, 151, 955, 697]],
 ];
 
 const ST = {
@@ -271,7 +271,7 @@ function modelsOf(fam) {
 /* the playable cameras: the real film OS of the Canon EOS cameras (assets/sim/embed.js) and of the PowerShots
    (assets/sim/ps/embed.js), and the M-Film Sony app's screens (assets/sim/sony/embed.js). One per stage, put in when the stage is on screen (lazy) or at
    once, and taken out when the visitor picks another body or family */
-const SIMS = { wasm: '../sim/embed.js?v=35', pshot: '../sim/ps/embed.js?v=35', sony: '../sim/sony/embed.js?v=36' };
+const SIMS = { wasm: '../sim/embed.js?v=35', pshot: '../sim/ps/embed.js?v=35', sony: '../sim/sony/embed.js?v=37' };
 const simModules = {};
 const loadSim = kind => simModules[kind] || (simModules[kind] = import(SIMS[kind]));
 function unmountSim(host) {
@@ -778,7 +778,7 @@ function psOtherSteps(c, fw) {
      <p>${T(`An owner of a ${name} with firmware ${c.ok} has loaded films, shot and developed with it, up to the size Large, and found the roll again after turning the camera off and on.`, `เจ้าของ ${name} firmware ${c.ok} ใส่ฟิล์ม ถ่าย และล้างรูปในกล้องได้ถึงขนาด Large ปิดแล้วเปิดกล้องใหม่ ม้วนเดิมยังอยู่`)}${c.k === 'g7x' ? ' ' + T('The touch screen does nothing in M-Film yet: use the buttons.', 'ทัชสกรีนยังใช้ใน M-Film ไม่ได้ ให้ใช้ปุ่มกด') : ''}</p>
      <p>${T(`You get all ${FILMS.length} films, three print sizes and two looks: ${c.looks.join(' at first, and ')}. Nothing is written into the camera.`, `มีฟิล์มครบ ${FILMS.length} แบบ ล้างรูปได้ 3 ขนาด และหน้าตา 2 แบบ เปิดมาเป็น ${c.looks[0]} สลับเป็น ${c.looks[1]} ได้ ไม่มีการเขียนอะไรลงตัวกล้อง`)}</p>
      <div class="warn"><b>${T('Copy your pictures off the card first.', 'คัดลอกรูปออกจากการ์ดก่อน')}</b>
-     <p>${T(`One owner is not many, and the other firmwares have only been tested on a computer. If the camera hangs, take the battery out.`, `ตอนนี้มีคนยืนยันหนึ่งคน และ firmware อื่นทดสอบบนคอมเท่านั้น ถ้ากล้องค้างให้ถอดแบต`)}</p></div>
+     <p>${T(`Only a few owners have tried it, each with one firmware; the rest has been tested on a computer. If the camera hangs, take the battery out.`, `ตอนนี้มีเจ้าของกล้องยืนยันแค่ไม่กี่คน คนละ firmware ที่เหลือทดสอบบนคอมเท่านั้น ถ้ากล้องค้างให้ถอดแบต`)}</p></div>
      <label class="gate"><input type="checkbox" id="gate"> ${T('I understand, and my pictures are copied.', 'เข้าใจแล้ว และคัดลอกรูปออกแล้ว')}</label>`
     : `<h2>${T(`Read this first: a beta for the ${name}`, `อ่านก่อน: นี่คือ Beta สำหรับ ${name}`)}</h2>
      <div class="warn"><b>${c.bad || T(`Nobody has told us yet that it works on a real ${name}.`, `ยังไม่มีใครยืนยันว่าใช้ได้บน ${name} จริง`)}</b>
