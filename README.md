@@ -347,10 +347,67 @@ Your settings (film, screen colour, Film mode) go back to their defaults: set th
 ## Develop on your computer: filmlab
 
 The camera develops its rolls by itself, slowly and at a smaller size. **filmlab** develops them on your
-computer, from the full RAW.
+computer, from the full RAW: an open-source desktop programme that develops RAW photographs as a film stock
+would have, M-Film's rolls included, with no account, no subscription and no upload. GPL-2.0-or-later, as
+M-Film is.
 
-The camera's rolls and their frames stay on the card as the camera wrote them, so there is nothing to export
-first: put the card in a reader and open filmlab on it.
+Point it at the camera's card (or a folder of frames) and it works the rest out for itself:
+
+- **It reads the camera's roll records.** Each roll log names the stock that was in the camera and the
+  exposure number of every frame, so the folders on the card come in as rolls, not as a pile of files.
+  Frames a roll's log does not name (shot past the end of the roll) develop as that roll: its film, its
+  rating, its folder.
+- **It develops each roll the way it was rated.** A push or a pull is read from the roll's own log and
+  carried to the print: the shadows come down, the grain doubles at one stop and triples at two, and a
+  highlight does not move at all.
+- **Every pixel, one to one.** Full resolution (5472 x 3648 from an EOS 6D), plus the smaller sizes the
+  camera itself draws. Auto levels off unless you ask for them.
+- **It keeps the camera's data on every print**: make and model, date, shutter, aperture, ISO and lens, and
+  the film by name and key with its push or pull, in the comment and the tags. A contact sheet and the
+  record of what it developed go beside the prints.
+- **It keeps the film supply on the card**: writes the list Ultra reads, reads back what the camera has
+  spent, forgets the spend when you refill, and takes the supply off a card again.
+- **It measures your camera's noise.** It removes the chroma half of the sensor's noise, using a profile
+  made from your frames (`filmlab --calibrate`); with no profile there is no denoise at all, so nothing is
+  guessed.
+- **It shows you the work as it happens**, frame by frame, in a darkroom: a drying line of strips, a print
+  rising in the tray, a clock counting frames.
+
+The engine is a transcription of M-Film's own arithmetic, checked byte for byte against M-Film's prints.
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/filmlab-waiting.png" alt="filmlab waiting for the camera"></td>
+<td width="50%"><img src="docs/images/filmlab-choosing.png" alt="filmlab choosing what to develop"></td>
+</tr>
+<tr>
+<td><b>Switch the camera on and plug it in</b>, or open a folder of frames. It reads either.</td>
+<td><b>One stock for every roll, one size for every frame</b>, and how much is about to be developed.</td>
+</tr>
+<tr>
+<td><img src="docs/images/filmlab-darkroom.png" alt="filmlab's darkroom mid-roll"></td>
+<td><img src="docs/images/filmlab-prints.png" alt="the prints and the contact sheet"></td>
+</tr>
+<tr>
+<td><b>The darkroom, mid-roll.</b> A print rising in the tray, the finished strips hung on the line.</td>
+<td><b>Lights on.</b> The contact sheet the run wrote, and the folder it wrote it in.</td>
+</tr>
+<tr>
+<td><img src="docs/images/filmlab-emulsions.png" alt="the films filmlab develops"></td>
+<td><img src="docs/images/filmlab-calibrate.png" alt="filmlab's camera calibration"></td>
+</tr>
+<tr>
+<td><b>The films.</b> Every roll is developed with the one its log names.</td>
+<td><b>A camera it has not measured</b> gets a warning and a calibration screen, not a guess.</td>
+</tr>
+</table>
+
+### Getting filmlab
+
+From **[filmlab's own page](https://github.com/cedric-r/filmlab/releases/latest)**: on Windows, a portable
+build (`filmlab-0.1.0-windows-x64.zip`, unzip and run `filmlab.exe`); on Linux and macOS, Python 3.11 and Qt
+(`pip install -e .`, then `filmlab --films`). [CHANGELOG](https://github.com/cedric-r/filmlab/blob/main/CHANGELOG.md)
+says what each version adds.
 
 The camera's own darkroom stays in every zip, free and unlimited.
 
